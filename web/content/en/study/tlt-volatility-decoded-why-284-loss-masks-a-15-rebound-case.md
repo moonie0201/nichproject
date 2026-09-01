@@ -44,7 +44,6 @@ tags:
   - "bond market"
   - "fixed income volatility"
 categories:
-  - "자동생성"
   - "재테크"
 ---
 <div class="summary-box"><ul><li><a href="/en/study/tlt-reits-64-portfolio-income-and-diversification-in-a-high-rate-environment/">TLT</a> (Vanguard Extended-Term Treasury <a href="/en/study/jepis-03890-dividend-increase-reassessing-income-and-growth-mechan/">ETF</a>) delivered -28.4% over 5 years but +5.5% in the last 12 months as rate expectations shifted lower</li><li>Current price of $86.19 sits at just 36.3% of the 52-week range ($82.77–$92.19), signaling capitulation and limited downside risk</li><li>4.54% current dividend yield<sup><a href="https://finance.yahoo.com" target="_blank" rel="noopener">[Yahoo Finance]</a></sup> covers opportunity cost during extended flat-rate periods</li><li>Duration math: each 100 basis points of rate decline adds ~8–12% to principal—a 150bps cut cycle targets $94–$97 per share</li><li>Risk: inflation resurges or Fed pivots hawkish, trapping investors in yield-on-cost mode with no capital recovery</li></ul></div>

@@ -43,7 +43,6 @@ tags:
   - "Nasdaq-100"
   - "tech ETF performance"
 categories:
-  - "자동생성"
   - "재테크"
 ---
 <div class="summary-box"><ul><li><strong><a href="/en/daily/august-6-2026-us-market-close-s-p-500-769-79-0-20-nasdaq-0-90/">QQQ</a> 1-year return:</strong> +27.6% (no leverage, 0.42% <a href="/en/study/voo-vs-schd-which-etf-wins-under-a-15-capital-gains-tax-regime/">dividend yield</a>)</li><li><strong>QQQM equivalent return:</strong> +27.7% (low-cost tracking at $297.70)</li><li><strong>Leverage decay impact:</strong> Loses 0.5–2% daily during high-volatility periods, compounding to 20%+ underperformance over 3-year <a href="/en/study/maximizing-yield-through-2022-drawdown-recovery-speed-analysis-voo-bnd-tlt-gld/">drawdown</a> cycles</li><li><strong>52-week position:</strong> QQQ at 86.7% of range ($555.6–$748.65), signaling extended rally with pullback risk</li><li><strong>P/E valuation:</strong> Both QQQ and QQQM at 30.9x, reflecting stretched tech multiples heading into volatility</li></ul></div>

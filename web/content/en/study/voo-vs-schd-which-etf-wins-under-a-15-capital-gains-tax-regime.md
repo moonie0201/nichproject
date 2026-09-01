@@ -44,7 +44,6 @@ tags:
   - "financial income tax"
   - "tax-efficient investing"
 categories:
-  - "자동생성"
   - "재테크"
 ---
 <div class="summary-box">

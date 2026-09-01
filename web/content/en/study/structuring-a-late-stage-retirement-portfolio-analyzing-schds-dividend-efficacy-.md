@@ -46,7 +46,6 @@ tags:
   - "Portfolio Construction"
   - "Passive Income"
 categories:
-  - "자동생성"
   - "재테크"
 human_reviewed: false
 tickers: [SCHD, VOO]

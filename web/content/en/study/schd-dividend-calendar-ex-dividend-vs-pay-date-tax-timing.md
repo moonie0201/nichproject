@@ -54,7 +54,6 @@ tags:
   - "taxable-accounts"
   - "reinvestment-risk"
 categories:
-  - "자동생성"
   - "재테크"
 ---
 <div class="summary-box"><ul><li><strong>SCHD yields 3.09%</strong> — nearly 2.1× VIG's 1.46%, but monthly payouts create reinvestment drag</li><li><strong>12 tax events per year</strong> versus 4 for quarterly peers — timing uncertainty compounds portfolio volatility</li><li><strong>Ex-dividend basis: 5–10 days before pay-date</strong> — tax liability accrues before cash settles, creating cash-flow friction</li><li><strong>Current valuation: 95.7% of 52-week range</strong> — <a href="/en/study/20-year-drip-reinvestment-simulation-risk-data-vs-consensus-assumptions/">dividend reinvestment</a> captures at elevated entry cost; tax-loss harvesting opportunity constrained</li><li><strong>1-year +31.4%; 5-year +60%</strong> — price gains now exceed dividend yield, shifting tax profile toward capital gains</li></ul></div>

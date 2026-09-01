@@ -40,7 +40,6 @@ tags:
   - "rate cuts"
   - "bond losses"
 categories:
-  - "자동생성"
   - "재테크"
 ---
 <div class="summary-box"><ul><li><strong>5-year <a href="/en/study/maximizing-yield-through-2022-drawdown-recovery-speed-analysis-voo-bnd-tlt-gld/">drawdown</a>:</strong> TLT down 27.8% from 2021 peak, despite conventional wisdom on duration bonds</li><li><strong>Current yield:</strong> 4.55% AUM-weighted, trading at $86.09 (52-week low near $82.77)</li><li><strong>The catch:</strong> A hypothetical 1% rate cut would reverse ~$4–5 per share, but duration risk remains asymmetric—further rate hikes could erase gains faster</li><li><strong>Dollar-cost averaging reality:</strong> Monthly $1,500 allocations into TLT since 2020 experienced negative real returns despite consistent deposits</li><li><strong>Disconfirming scenario:</strong> If inflation stays sticky and the Fed pauses rate cuts, TLT holders face extended capital losses even with elevated yields</li></ul></div>

@@ -296,6 +296,16 @@ enableRobotsTXT = true
   [cascade._target]
     path = "{/daily/**,/weekly/**}"
 
+# 택소노미(카테고리·태그) 페이지 noindex. robots.txt 로 크롤은 막았지만
+# meta robots 는 "index, follow" 였다 — 차단과 허용이 어긋난 상태.
+# 1건짜리 태그가 수십 개라 얇은 페이지를 양산하고, 사이트 평균 품질을
+# 끌어내린다. 사용자 탐색용으로는 그대로 쓰되 색인만 뺀다. (2026-09-01)
+[[cascade]]
+  [cascade.params]
+    robotsNoIndex = true
+  [cascade._target]
+    kind = "{term,taxonomy}"
+
 # 언어 집중(ko·en): 편집·검증 역량이 미치는 언어에만 색인을 허용한다.
 # ja/vi/id는 기계번역 비중이 높아 사이트 전체 품질 신호를 희석하므로 색인·사이트맵에서 제외한다.
 # (페이지 자체는 접근 가능하게 유지. 각 언어 품질이 확보되면 이 규칙을 제거한다.)

@@ -1,6 +1,10 @@
 ---
 title: "About — InvestIQs Research"
 url: "/ko/about/"
+# date 가 없으면 Hugo 가 0001-01-01 을 출력한다 — 페이지에 "최종 수정
+# 0001년 1월 1일"이 그대로 노출되고 있었다. (2026-09-02)
+date: 2026-04-30
+lastmod: 2026-09-02
 draft: false
 description: "InvestIQs Research는 미국·한국 ETF, 배당 자산, 장기 자산배분을 공개 데이터와 AI 분석으로 다루는 데이터 기반 리서치 플랫폼입니다."
 keywords:

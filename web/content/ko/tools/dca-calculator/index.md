@@ -43,5 +43,3 @@ DCA는 만능이 아닙니다. 목돈이 이미 있다면 **일시 투자(lump s
 - [ETF 수수료 비교 계산기](/ko/tools/etf-fee-calculator/)
 - [FIRE 목표 계산기](/ko/tools/fire-calculator/)
 - 투자 기초 학습: [투자 공부](/ko/study/)
-
-매주 금요일, 미국 시장과 ETF 데이터를 담은 뉴스레터를 발송합니다.

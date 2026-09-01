@@ -43,7 +43,6 @@ tags:
   - "yield-strategy"
   - "reits-vs-stocks"
 categories:
-  - "자동생성"
   - "재테크"
 # 외부 1차 출처가 없어 검증 가능성이 낮아 색인에서 제외한다. 출처 보강 시 해제.
 robotsNoIndex: true

@@ -45,7 +45,6 @@ tags:
   - "tax-free compounding"
   - "dividend growth"
 categories:
-  - "자동생성"
   - "재테크"
 tickers: [SCHD]
 ---
