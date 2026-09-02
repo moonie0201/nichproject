@@ -94,14 +94,14 @@
     applyState(IQ.load(storeKey));
   }
 
-  $("iq-cgt-calc").addEventListener("click", render);
-  $("iq-cgt-reset").addEventListener("click", function () {
+  $("iq-calc").addEventListener("click", render);
+  $("iq-reset").addEventListener("click", function () {
     elGain.value = 800;
     elLoss.value = 0;
     elFee.value = 5;
     render();
   });
-  $("iq-cgt-share").addEventListener("click", function () {
+  $("iq-share").addEventListener("click", function () {
     var s = currentState();
     IQ.copyShare({ g: s.g / 10000, l: s.l / 10000, f: s.f / 10000 }, copiedMsg);
   });

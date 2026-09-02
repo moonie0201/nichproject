@@ -96,14 +96,14 @@
     applyState(IQ.load(storeKey));
   }
 
-  $("iq-ftc-calc").addEventListener("click", render);
-  $("iq-ftc-reset").addEventListener("click", function () {
+  $("iq-calc").addEventListener("click", render);
+  $("iq-reset").addEventListener("click", function () {
     elForeign.value = 300;
     elRate.value = 15;
     elOther.value = 0;
     render();
   });
-  $("iq-ftc-share").addEventListener("click", function () {
+  $("iq-share").addEventListener("click", function () {
     var s = currentState();
     IQ.copyShare({ d: s.d / 10000, r: s.r * 100, o: s.o / 10000 }, copiedMsg);
   });

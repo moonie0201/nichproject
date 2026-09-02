@@ -21,7 +21,7 @@ function run({ gain, loss, fee }) {
     "iq-cgt-res-tax", "iq-cgt-res-base", "iq-cgt-res-net",
     "iq-cgt-row-national", "iq-cgt-row-local", "iq-cgt-row-deduction",
     "iq-cgt-row-unused", "iq-cgt-note",
-    "iq-cgt-calc", "iq-cgt-reset", "iq-cgt-share",
+    "iq-calc", "iq-reset", "iq-share",
   ];
   ids.forEach((id) => (els[id] = makeEl(id)));
   els["iq-cgt"].getAttribute = () => null;

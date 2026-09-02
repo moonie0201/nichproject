@@ -18,7 +18,7 @@ function run({ dividend, interest, other }) {
     "iq-fit", "iq-fit-dividend", "iq-fit-interest", "iq-fit-other", "iq-fit-result",
     "iq-fit-res-financial", "iq-fit-res-comp", "iq-fit-res-withheld",
     "iq-fit-row-all", "iq-fit-row-room", "iq-fit-row-dependent",
-    "iq-fit-note", "iq-fit-calc", "iq-fit-reset", "iq-fit-share",
+    "iq-fit-note", "iq-calc", "iq-reset", "iq-share",
   ];
   ids.forEach((id) => (els[id] = makeEl(id)));
   els["iq-fit"].getAttribute = () => null;

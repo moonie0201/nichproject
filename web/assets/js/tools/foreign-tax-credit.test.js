@@ -17,7 +17,7 @@ function run({ foreign, rate, other }) {
     "iq-ftc", "iq-ftc-foreign", "iq-ftc-rate", "iq-ftc-other", "iq-ftc-result",
     "iq-ftc-res-extra", "iq-ftc-res-foreign", "iq-ftc-res-total",
     "iq-ftc-row-domestic", "iq-ftc-row-extra", "iq-ftc-row-local", "iq-ftc-row-lost",
-    "iq-ftc-note", "iq-ftc-calc", "iq-ftc-reset", "iq-ftc-share",
+    "iq-ftc-note", "iq-calc", "iq-reset", "iq-share",
   ];
   ids.forEach((id) => (els[id] = makeEl(id)));
   els["iq-ftc"].getAttribute = () => null;

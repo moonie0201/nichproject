@@ -104,14 +104,14 @@
     applyState(IQ.load(storeKey));
   }
 
-  $("iq-fit-calc").addEventListener("click", render);
-  $("iq-fit-reset").addEventListener("click", function () {
+  $("iq-calc").addEventListener("click", render);
+  $("iq-reset").addEventListener("click", function () {
     elDividend.value = 500;
     elInterest.value = 100;
     elOther.value = 0;
     render();
   });
-  $("iq-fit-share").addEventListener("click", function () {
+  $("iq-share").addEventListener("click", function () {
     var s = currentState();
     IQ.copyShare({ d: s.d / 10000, i: s.i / 10000, o: s.o / 10000 }, copiedMsg);
   });
