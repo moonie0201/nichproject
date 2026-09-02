@@ -34,6 +34,21 @@
     return Math.max(1, Math.min(max, Math.round(IQ.num(v, 1))));
   };
 
+  /* 통화 select 의 초기값 결정.
+     각 도구가 `if (!elCurrency.value) elCurrency.value = defaultCurrency;`
+     를 썼는데, select 의 첫 option 이 USD 라 value 가 항상 "USD" 로 채워져
+     있어 이 조건이 참이 되는 일이 없었다. 결과적으로 data-currency="KRW"
+     인 한국어 페이지도 첫 방문에는 달러로 표시됐다.
+     복원된 값(URL·localStorage)이 있으면 그것을, 없으면 기본 통화를 쓴다.
+     restored 는 applyState 에 넘긴 객체(없으면 null). (2026-09-02) */
+  IQ.initCurrency = function (el, restored, defaultCurrency) {
+    if (!el) return;
+    var v = restored && restored.c;
+    el.value = v || defaultCurrency || "USD";
+    /* 목록에 없는 통화가 들어오면 select 가 빈 값이 된다 — 기본값으로 되돌린다. */
+    if (!el.value) el.value = defaultCurrency || "USD";
+  };
+
   /* ---- currency ---- */
   IQ.convert = function (amountUsd, currency, rates) {
     var rate = (rates && rates[currency]) ? rates[currency] : 1;
@@ -269,7 +284,16 @@
         driftPct: isFinite(driftPct) ? driftPct : 0
       });
     }
-    return { totalUsd: isFinite(totalUsd) ? totalUsd : 0, rows: rows };
+    /* 목표 비중 합계. 100%가 아니면 매매금액 합이 0 이 되지 않아
+       "A도 사고 B도 사라"처럼 돈이 모자라는 지시가 나온다 — 계산은 그대로
+       두되 호출자가 경고할 수 있게 합계를 함께 돌려준다. (2026-09-02) */
+    var targetSumPct = 0;
+    for (i = 0; i < rows.length; i++) targetSumPct += rows[i].targetPct;
+    return {
+      totalUsd: isFinite(totalUsd) ? totalUsd : 0,
+      targetSumPct: isFinite(targetSumPct) ? targetSumPct : 0,
+      rows: rows
+    };
   };
 
   /* ---- portfolio income ----

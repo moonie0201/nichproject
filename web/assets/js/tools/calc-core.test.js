@@ -119,10 +119,44 @@ assert.ok(Math.abs(tradeSum) < 1e-9, `매매 합계는 0 이어야 한다: ${tra
 assert.strictEqual(rb.rows[0].tradeUsd, -1000);
 assert.strictEqual(rb.rows[1].tradeUsd, 1000);
 
+assert.strictEqual(rb.targetSumPct, 100);
+
+/* 목표 비중 합이 100%가 아니면 매매금액이 상쇄되지 않는다 — 호출자가
+   경고할 수 있게 합계를 돌려줘야 한다 */
+const rbOver = IQ.rebalance({
+  holdings: [
+    { label: "A", currentUsd: 5000, targetPct: 60 },
+    { label: "B", currentUsd: 5000, targetPct: 60 },
+  ],
+});
+assert.strictEqual(rbOver.targetSumPct, 120);
+assert.strictEqual(rbOver.rows.reduce((s, r) => s + r.tradeUsd, 0), 2000,
+  "합이 120%면 총액보다 2,000 더 사게 된다 — 경고 근거");
+
 /* 0 나누기: 보유액이 전부 0 이면 NaN 이 새면 안 된다 */
 const rb0 = IQ.rebalance({ holdings: [{ label: "A", currentUsd: 0, targetPct: 100 }] });
 assert.strictEqual(rb0.totalUsd, 0);
 assert.ok(rb0.rows.every((r) => isFinite(r.currentPct) && isFinite(r.tradeUsd)));
+
+/* ---- 통화 초기값: 한국어 페이지는 첫 방문에 KRW 여야 한다 ----
+   select 의 첫 option 이 USD 라 예전 조건(!el.value)은 절대 참이 되지 않았고,
+   data-currency="KRW" 가 무시돼 한국 사용자가 달러를 봤다. */
+function fakeSelect(v) { return { value: v }; }
+let sel = fakeSelect("USD");                 // 마크업 기본값
+IQ.initCurrency(sel, null, "KRW");
+assert.strictEqual(sel.value, "KRW", "복원값이 없으면 기본 통화를 쓴다");
+
+sel = fakeSelect("USD");
+IQ.initCurrency(sel, { c: "JPY" }, "KRW");
+assert.strictEqual(sel.value, "JPY", "복원된 통화가 기본값을 이긴다");
+
+sel = fakeSelect("USD");
+IQ.initCurrency(sel, {}, "KRW");
+assert.strictEqual(sel.value, "KRW", "복원 객체에 통화가 없으면 기본값");
+
+sel = fakeSelect("USD");
+IQ.initCurrency(sel, null, null);
+assert.strictEqual(sel.value, "USD", "기본값이 없으면 USD");
 
 /* ---- 환율 없을 때 통화 강등 (과거 사고 방지 가드) ---- */
 assert.strictEqual(IQ.safeCurrency("KRW", {}), "USD", "환율 없으면 USD 로 강등");

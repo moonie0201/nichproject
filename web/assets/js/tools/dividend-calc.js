@@ -106,12 +106,9 @@
 
   /* restore: URL params win over localStorage */
   var urlParams = IQ.readParams();
-  if (Object.keys(urlParams).length) {
-    applyState(urlParams);
-  } else {
-    applyState(IQ.load(storeKey));
-  }
-  if (!elCurrency.value) elCurrency.value = defaultCurrency;
+  var restored = Object.keys(urlParams).length ? urlParams : IQ.load(storeKey);
+  applyState(restored);
+  IQ.initCurrency(elCurrency, restored, defaultCurrency);
 
   $("iq-calc").addEventListener("click", render);
   $("iq-reset").addEventListener("click", function () {

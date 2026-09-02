@@ -95,6 +95,24 @@
 
     $("iq-rb-total").textContent = fmt(result.totalUsd);
 
+    /* 목표 비중 합이 100%가 아니면 매매금액 합이 0 이 되지 않는다.
+       60/60 을 넣으면 "A도 사고 B도 사라"가 나오는데 그럴 돈이 없다.
+       계산은 그대로 두되(부분 리밸런싱을 의도할 수도 있다) 사실을 알린다. */
+    var warn = $("iq-rb-warn");
+    if (warn) {
+      var sum = Math.round(result.targetSumPct * 10) / 10;
+      if (result.rows.length && Math.abs(sum - 100) > 0.05) {
+        warn.textContent =
+          "목표 비중 합계가 " + sum + "% 입니다. 100% 가 아니면 매수·매도 금액이 서로 상쇄되지 않아, " +
+          (sum > 100
+            ? "가진 돈보다 많이 사라는 결과가 나옵니다."
+            : "남는 현금이 어디에도 배정되지 않습니다.");
+        warn.hidden = false;
+      } else {
+        warn.hidden = true;
+      }
+    }
+
     elTbody.innerHTML = "";
     result.rows.forEach(function (row) {
       var tr = document.createElement("tr");
@@ -141,7 +159,7 @@
   } else {
     applyState(IQ.load(storeKey));
   }
-  if (!elCurrency.value) elCurrency.value = defaultCurrency;
+  IQ.initCurrency(elCurrency, Object.keys(urlParams).length ? urlParams : IQ.load(storeKey), defaultCurrency);
 
   /* set currency select to default if not set by restore */
   if (elCurrency.value !== "KRW" && elCurrency.value !== "JPY" &&

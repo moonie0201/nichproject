@@ -147,7 +147,7 @@
   } else {
     applyState(IQ.load(storeKey));
   }
-  if (!elCurrency.value) elCurrency.value = defaultCurrency;
+  IQ.initCurrency(elCurrency, Object.keys(urlParams).length ? urlParams : IQ.load(storeKey), defaultCurrency);
 
   $("iq-pi-add").addEventListener("click", function () { addRow(TICKER_LIST[0], 0); });
   $("iq-pi-calc").addEventListener("click", render);
