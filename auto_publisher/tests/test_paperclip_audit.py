@@ -127,7 +127,11 @@ def test_complete_ok_creates_workproduct_and_comment(monkeypatch):
     assert calls[0][0][0] == "POST"
     assert "/work-products" in calls[0][0][1]
     assert calls[0][0][2]["type"] == "blog_post"
-    assert calls[0][0][2]["status"] == "published"
+    # work_product 수명주기는 ready → archived 다. paperclip_publish 가 발행 직후
+    # archived 로 PATCH 하는 것이 이 시스템의 종결 상태이고, "published" 라는
+    # 값은 코드 어디에서도 만들거나 읽지 않는다. 감사 기록은 발행이 끝난 뒤
+    # 남기므로 종결 상태가 맞다. (2026-09-02 계약 확인)
+    assert calls[0][0][2]["status"] == "archived"
     assert calls[0][0][2]["url"] == "https://blog.com/post-slug"
 
     # Call 2: PATCH status to done
@@ -402,7 +406,7 @@ def test_workproduct_metadata_complete(monkeypatch):
 
     assert body["type"] == "blog_post"
     assert body["provider"] == "bridge-api"
-    assert body["status"] == "published"
+    assert body["status"] == "archived"   # 위와 같은 이유
 
     # Metadata should include all fields
     metadata = body["metadata"]
@@ -642,3 +646,65 @@ def test_check_cost_threshold_import_fail(monkeypatch):
 
     assert "skipped" in result
     assert "Failed to import" in result["skipped"]
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# complete_audit_issue — 일반 경로도 같은 계약을 지켜야 한다
+#
+# DESIGN.md 는 work_product 를 type=blog_post / type=youtube_short 로 구분한다.
+# 이 함수는 blog_url 이 있을 때만 work_product 를 만들므로 항상 블로그 글이다.
+# type 을 "document" 로 뭉개면 감사 기록에서 글과 영상을 구분할 수 없다.
+# ─────────────────────────────────────────────────────────────────────────────
+def test_complete_audit_issue_workproduct_type_is_blog_post(monkeypatch):
+    with patch.object(pa, "_api") as mock_api:
+        mock_api.return_value = {"id": "wp-1"}
+        pa.complete_audit_issue(
+            issue_id="issue-777",
+            ok=True,
+            summary="일간 발행 완료",
+            blog_url="https://investiqs.net/ko/study/abc/",
+        )
+    wp_calls = [c for c in mock_api.call_args_list
+                if c[0][0] == "POST" and "/work-products" in c[0][1]]
+    assert len(wp_calls) == 1, "성공 + blog_url 이면 work_product 를 하나 만든다"
+    body = wp_calls[0][0][2]
+    assert body["type"] == "blog_post"
+    assert body["url"] == "https://investiqs.net/ko/study/abc/"
+
+
+def test_complete_audit_issue_no_workproduct_without_url(monkeypatch):
+    """URL 이 없으면 무엇을 가리키는지 알 수 없는 기록을 만들지 않는다."""
+    with patch.object(pa, "_api") as mock_api:
+        mock_api.return_value = {}
+        pa.complete_audit_issue(issue_id="issue-778", ok=True, summary="s", blog_url="")
+    wp_calls = [c for c in mock_api.call_args_list
+                if c[0][0] == "POST" and "/work-products" in c[0][1]]
+    assert wp_calls == []
+
+
+def test_complete_audit_issue_no_workproduct_on_failure(monkeypatch):
+    """실패한 작업을 성과물로 기록하면 감사 기록이 거짓이 된다."""
+    with patch.object(pa, "_api") as mock_api:
+        mock_api.return_value = {}
+        pa.complete_audit_issue(
+            issue_id="issue-779", ok=False, summary="s",
+            blog_url="https://investiqs.net/ko/study/abc/",
+        )
+    wp_calls = [c for c in mock_api.call_args_list
+                if c[0][0] == "POST" and "/work-products" in c[0][1]]
+    assert wp_calls == []
+
+
+def test_workproduct_status_uses_system_vocabulary():
+    """work_product status 어휘를 고정한다.
+
+    paperclip_publish 는 ready 인 것만 집어 올리고(135행), 발행이 끝나면
+    archived 로 PATCH 한다(358행). 감사 기록이 ready 를 쓰면 이미 발행된 글을
+    다시 발행하려 들고, 시스템에 없는 값(published 등)을 쓰면 아무도 읽지
+    못하는 기록이 된다.
+    """
+    import inspect
+    src = inspect.getsource(pa)
+    assert '"status": "ready"' not in src, "감사 기록이 ready 를 쓰면 재발행 루프가 생긴다"
+    assert '"status": "published"' not in src, "시스템에 없는 상태 어휘를 만들지 않는다"
+    assert src.count('"status": "archived"') == 2, "work_product 두 곳 모두 종결 상태"

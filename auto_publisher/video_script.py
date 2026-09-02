@@ -1322,7 +1322,18 @@ def _verify_video_script(script: dict, lang: str = "ko") -> tuple[bool, list[str
 
     # 최대 길이 — 낭독 시간이 상한을 넘으면 영상 끝이 잘린다.
     # 이 검증이 없어서 한국어 대본이 60초 상한의 2배로 생성돼 왔다.
-    _max_sec = int(os.getenv("SHORT_DURATION_SEC", "60"))
+    # 예산은 그 영상의 길이로 잰다. 쇼츠 기준(60초)을 롱폼에도 적용해서,
+    # 720초짜리 대본이 288자 예산에 걸려 매번 "너무 김" 이 붙었다. 그러면
+    # _needs_more_revision 이 계속 True 라 재작성 루프를 끝까지 돌아 LLM 호출이
+    # 몇 배로 나가고 품질 점수도 0 으로 기록됐다. 길이 정보가 없으면 짧은 쪽으로
+    # 보수적으로 가정한다. (2026-09-02)
+    _short_default = int(os.getenv("SHORT_DURATION_SEC", "60"))
+    try:
+        _max_sec = int(script.get("total_duration_sec") or _short_default)
+    except (TypeError, ValueError):
+        _max_sec = _short_default
+    if _max_sec <= 0:
+        _max_sec = _short_default
     _budget = narration_char_budget(_max_sec, lang)
     _narration_chars = sum(len(ch.get("text", "")) for ch in chapters)
     if _narration_chars > _budget:

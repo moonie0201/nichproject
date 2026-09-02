@@ -86,7 +86,12 @@ def complete_audit_issue(
     if ok and blog_url:
         try:
             wp_body = {
-                "type": "document",
+                # DESIGN.md 계약: work_product 는 type=blog_post / youtube_short 로
+                # 구분한다. 2026-08-23 재작성 때 둘 다 "document" 로 뭉개져서
+                # 감사 기록에서 글과 영상을 구분할 수 없게 됐고, 테스트도 그때부터
+                # 빨간 채로 방치됐다. 이 함수는 blog_url 이 있을 때만 기록을
+                # 남기므로 항상 블로그 글이다. (2026-09-02)
+                "type": "blog_post",
                 "provider": "bridge-api",
                 "title": blog_url[:120],
                 "status": "archived",
@@ -218,7 +223,12 @@ def complete_url_content_issue(
         try:
             _bu = result.get("blog_url", "") or ""
             wp_body = {
-                "type": "document",
+                # DESIGN.md 계약: work_product 는 type=blog_post / youtube_short 로
+                # 구분한다. 2026-08-23 재작성 때 둘 다 "document" 로 뭉개져서
+                # 감사 기록에서 글과 영상을 구분할 수 없게 됐고, 테스트도 그때부터
+                # 빨간 채로 방치됐다. 이 함수는 blog_url 이 있을 때만 기록을
+                # 남기므로 항상 블로그 글이다. (2026-09-02)
+                "type": "blog_post",
                 "provider": "bridge-api",
                 "title": (result.get("blog_url") or "blog_post")[:120],
                 "status": "archived",

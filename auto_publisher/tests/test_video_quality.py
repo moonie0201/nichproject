@@ -355,3 +355,53 @@ def test_select_ollama_model_falls_back_when_configured_model_missing():
 def test_parse_json_response_strips_thinking_output():
     raw = '<think>reasoning details</think>\nFinal Answer:\n{"ok": true}'
     assert content_generator._parse_json_response(raw, "thinking_json") == {"ok": True}
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 낭독 길이 예산은 그 영상의 길이로 재야 한다
+#
+# _verify_video_script 가 롱폼에도 SHORT_DURATION_SEC(60초)를 적용해서,
+# 720초짜리 대본이 288자 예산에 걸려 매번 "너무 김" 이슈를 달고 나왔다.
+# 그러면 _needs_more_revision 이 계속 True 라 재작성 루프를 끝까지 돌고,
+# LLM 호출이 몇 배로 나가며 품질 점수도 0 으로 기록된다.
+# ─────────────────────────────────────────────────────────────────────────────
+def _script_with(duration_sec, text):
+    return {
+        "title": "제목",
+        "chapters": [{"start_sec": 0, "title": "Hook", "text": text, "chart": None}],
+        "total_duration_sec": duration_sec,
+        "hook_text": text[:40],
+        "cta_text": "블로그에서 이어집니다.",
+    }
+
+
+def _too_long_issues(script):
+    from auto_publisher.video_script import _verify_video_script
+    _ok, issues = _verify_video_script(script, "ko")
+    return [i for i in issues if "너무 김" in i]
+
+
+def test_long_script_budget_uses_its_own_duration():
+    """720초 대본을 60초 예산으로 재면 안 된다."""
+    long_text = "시장은 반등했습니다. " * 40          # 약 500자
+    assert len(long_text) > 288, "60초 예산(288자)보다는 길어야 검증이 의미 있다"
+    assert _too_long_issues(_script_with(720, long_text)) == []
+
+
+def test_short_script_budget_still_enforced():
+    """쇼츠는 여전히 걸러야 한다 — 이 검증을 넣은 원래 이유다."""
+    long_text = "시장은 반등했습니다. " * 40
+    assert _too_long_issues(_script_with(60, long_text)), "60초짜리는 잡혀야 한다"
+
+
+def test_budget_falls_back_when_duration_missing():
+    """길이 정보가 없으면 짧은 쪽(보수적)으로 가정한다."""
+    script = _script_with(60, "시장은 반등했습니다. " * 40)
+    del script["total_duration_sec"]
+    assert _too_long_issues(script), "모르면 60초 기준으로 본다"
+
+
+def test_long_script_still_caught_when_truly_too_long():
+    """롱폼이라고 무제한은 아니다 — 720초 예산도 넘으면 잡아야 한다."""
+    huge = "시장은 반등했습니다. " * 1000
+    assert _too_long_issues(_script_with(720, huge))
