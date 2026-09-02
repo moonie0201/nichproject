@@ -1,0 +1,99 @@
+/* calc-core 공용 로직 자체 점검.
+   실행: node assets/js/tools/calc-core.test.js
+   GA4 버튼 id 매칭과 핵심 계산식(DCA/수수료/인플레이션)을 검증한다. */
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const assert = require("assert");
+const vm = require("vm");
+
+const SRC = path.join(__dirname, "calc-core.js");
+
+/* document 없이 로드해도 죽지 않아야 한다(리스너 등록 블록이 가드된다). */
+const sandbox = { window: {} };
+vm.runInContext(fs.readFileSync(SRC, "utf8"), vm.createContext(sandbox));
+const IQ = sandbox.window.IQ;
+assert.ok(IQ, "window.IQ 가 노출돼야 한다");
+
+/* ---- GA4 버튼 id 매칭 ----
+   접두사 없는 형태와 도구별 접두사 형태를 모두 잡아야 한다.
+   접두사를 안 잡던 탓에 14개 중 4개가 계측에서 빠져 있었다. */
+const HIT = {
+  "iq-calc": "calc_run",
+  "iq-reset": "calc_reset",
+  "iq-share": "calc_share",
+  "iq-cmp-calc": "calc_run",          // compare
+  "iq-pi-calc": "calc_run",           // portfolio-income
+  "iq-rb-reset": "calc_reset",        // portfolio-rebalance
+  "iq-wl-share": "calc_share",        // watchlist
+};
+Object.keys(HIT).forEach((id) => {
+  assert.strictEqual(IQ.actionEvent(id), HIT[id], `${id} 는 ${HIT[id]} 로 잡혀야 한다`);
+});
+
+/* 계산 액션이 아닌 id 는 잡지 않아야 한다 — 오탐이 이벤트를 오염시킨다 */
+[
+  "iq-result", "iq-tbody", "iq-fx", "iq-cgt-gain", "iq-rb-add",
+  "iq-cgt-res-tax", "calc", "iq-", "", null, undefined,
+  "iq-calc-extra",      // 접미사가 붙으면 액션이 아니다
+  "iq-a-b-calc",        // 접두사는 한 덩어리만 허용
+].forEach((id) => {
+  assert.strictEqual(IQ.actionEvent(id), null, `${id} 는 잡히면 안 된다`);
+});
+
+/* ---- 월 수익률: 연율의 기하 환산이어야 한다(단순 12분할 아님) ---- */
+const m7 = IQ.monthlyReturn(7);
+assert.ok(Math.abs(m7 - (Math.pow(1.07, 1 / 12) - 1)) < 1e-15);
+assert.ok(Math.abs(m7 - 0.07 / 12) > 1e-4, "연율/12 로 근사하면 안 된다");
+
+/* ---- DCA: 적립식은 총수익률을 원금 전액에 곱하면 안 된다 ----
+   초기 1만 + 월 500, 20년 7% → 약 292,465 (라이브 실측값과 일치) */
+const dca = IQ.projectDCA({ initialUsd: 10000, monthlyUsd: 500, years: 20, annualReturnPct: 7 });
+assert.strictEqual(Math.round(dca.totalContributedUsd), 130000);
+assert.ok(Math.abs(dca.finalBalanceUsd - 292465) < 5, `실제: ${dca.finalBalanceUsd}`);
+/* 원금 전액에 총수익률을 곱하는 오류라면 훨씬 큰 값이 나온다 */
+assert.ok(dca.finalBalanceUsd < 130000 * Math.pow(1.07, 20), "적립 시점 차이가 반영돼야 한다");
+assert.strictEqual(dca.rows.length, 20);
+
+/* ---- 수수료 0 이면 DCA 와 정확히 같아야 한다 ---- */
+const fee0 = IQ.compareFees({
+  initialUsd: 10000, monthlyUsd: 500, years: 20, annualReturnPct: 7, feeAPct: 0, feeBPct: 0,
+});
+assert.ok(Math.abs(fee0.finalAUsd - dca.finalBalanceUsd) < 1e-6, "수수료 0 = DCA");
+assert.strictEqual(fee0.differenceUsd, 0);
+/* 수수료가 높은 쪽이 반드시 작아야 한다 */
+const fee1 = IQ.compareFees({
+  initialUsd: 10000, monthlyUsd: 500, years: 20, annualReturnPct: 7, feeAPct: 0.03, feeBPct: 0.75,
+});
+assert.ok(fee1.finalAUsd > fee1.finalBUsd, "저보수가 더 커야 한다");
+
+/* ---- 인플레이션: 미래비용과 현재가치는 서로 역수 관계 ---- */
+const inf = IQ.inflation({ amountUsd: 1000, years: 10, annualInflationPct: 3 });
+assert.ok(Math.abs(inf.futureCostUsd - 1000 * Math.pow(1.03, 10)) < 1e-9);
+assert.ok(Math.abs(inf.presentValueUsd - 1000 / Math.pow(1.03, 10)) < 1e-9);
+assert.ok(inf.lostPct > 0 && inf.lostPct < 100);
+
+/* ---- 리밸런싱: 매매금액 합계는 0 이어야 한다(총액 불변) ---- */
+const rb = IQ.rebalance({
+  holdings: [
+    { label: "A", currentUsd: 7000, targetPct: 60 },
+    { label: "B", currentUsd: 3000, targetPct: 40 },
+  ],
+});
+assert.strictEqual(rb.totalUsd, 10000);
+const tradeSum = rb.rows.reduce((s, r) => s + r.tradeUsd, 0);
+assert.ok(Math.abs(tradeSum) < 1e-9, `매매 합계는 0 이어야 한다: ${tradeSum}`);
+assert.strictEqual(rb.rows[0].tradeUsd, -1000);
+assert.strictEqual(rb.rows[1].tradeUsd, 1000);
+
+/* 0 나누기: 보유액이 전부 0 이면 NaN 이 새면 안 된다 */
+const rb0 = IQ.rebalance({ holdings: [{ label: "A", currentUsd: 0, targetPct: 100 }] });
+assert.strictEqual(rb0.totalUsd, 0);
+assert.ok(rb0.rows.every((r) => isFinite(r.currentPct) && isFinite(r.tradeUsd)));
+
+/* ---- 환율 없을 때 통화 강등 (과거 사고 방지 가드) ---- */
+assert.strictEqual(IQ.safeCurrency("KRW", {}), "USD", "환율 없으면 USD 로 강등");
+assert.strictEqual(IQ.safeCurrency("KRW", { KRW: 1500 }), "KRW");
+assert.strictEqual(IQ.safeCurrency("KRW", { KRW: 0 }), "USD", "0 환율은 무효");
+
+console.log("calc-core: 모든 검증 통과");

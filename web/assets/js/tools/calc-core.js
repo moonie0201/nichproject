@@ -406,14 +406,28 @@
     return m ? m[1] : "unknown";
   };
 
+  /* 버튼 id → GA4 이벤트명. 도구별 접두사를 허용한다.
+     이전에는 #iq-calc/#iq-share/#iq-reset 정확히 일치만 봤는데, compare
+     (iq-cmp-calc), portfolio-income(iq-pi-calc), portfolio-rebalance
+     (iq-rb-calc), watchlist(iq-wl-share) 는 접두사를 써서 계측에서 통째로
+     빠져 있었다 — 14개 중 4개가 "아무도 안 쓴다"로 보였다.
+     접두사를 옵션으로 받는 패턴 매칭으로 바꿔 앞으로 추가될 도구도 자동
+     포함시킨다. (2026-09-02) */
+  var ACTION_RE = /^iq-(?:[a-z]+-)?(calc|reset|share)$/;
+  var ACTION_EVENT = { calc: "calc_run", reset: "calc_reset", share: "calc_share" };
+
+  IQ.actionEvent = function (id) {
+    var m = ACTION_RE.exec(String(id || ""));
+    return m ? ACTION_EVENT[m[1]] : null;
+  };
+
   if (typeof document !== "undefined" && document.addEventListener) {
     document.addEventListener("click", function (ev) {
       var t = ev.target;
       if (!t || typeof t.closest !== "function") return;
-      var btn = t.closest("#iq-calc, #iq-share, #iq-reset");
+      var btn = t.closest("button[id]");
       if (!btn) return;
-      var map = { "iq-calc": "calc_run", "iq-share": "calc_share", "iq-reset": "calc_reset" };
-      var name = map[btn.id];
+      var name = IQ.actionEvent(btn.id);
       if (name) IQ.track(name, { tool: IQ.toolId() });
     }, true);
   }
