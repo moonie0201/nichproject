@@ -151,8 +151,8 @@ ISA, 연금저축, IRP 안의 ETF는 일반계좌와 같은 방식으로 단순 
 <aside class="scenario-box" data-analytics-cta="impression" data-analytics-campaign="health_insurance_etf_checklist_v1" data-analytics-content-slug="etf-distribution-health-insurance-dependent-2026" data-analytics-slot="mid_body" data-analytics-variant="mid_a_checklist" data-event-vocabulary="cta_impression,cta_click,newsletter_signup">
   <div class="scenario-header">건강보험료·피부양자·종합과세 3분 판별표</div>
   <div class="scenario-body">
-    <p>ETF 분배금이 걱정된다면 상품명보다 가입자 유형, 계좌, 소득 합계부터 나누어 적어 보세요. 체크리스트형 뉴스레터에서 기준표를 받아볼 수 있습니다.</p>
-    <p><a href="/ko/newsletter/" data-analytics-cta="click" data-analytics-campaign="health_insurance_etf_checklist_v1" data-analytics-content-slug="etf-distribution-health-insurance-dependent-2026" data-analytics-slot="mid_body" data-analytics-variant="mid_a_checklist" data-newsletter-event="newsletter_signup">3분 판별표 받기</a></p>
+    <p>ETF 분배금이 걱정된다면 상품명보다 가입자 유형, 계좌, 소득 합계부터 나누어 적어 보세요.</p>
+    <p><a href="/ko/tools/portfolio-income/">배당·분배금 계산기로 연간 수령액 계산해 보기</a></p>
   </div>
 </aside>
 

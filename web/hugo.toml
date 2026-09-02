@@ -4,6 +4,14 @@ defaultContentLanguageInSubdir = true
 theme = 'PaperMod'
 summaryLength = 20
 
+# 택소노미 전면 폐지 (2026-09-02).
+# noindex 만으로는 부족했다 — 크롤러(애드센스 심사 포함)는 여전히 읽는다.
+# ko 299페이지 중 255개(85%)가 태그·카테고리 목록이었고, 그 중 86개는
+# 글 1편짜리였다. 탐색 가치 0, 얇은 페이지 양산. 계산기 중심 구조로
+# 전환하면서 통째로 제거한다. frontmatter 의 tags 는 related.html 의
+# 관련글 추천에 계속 쓰이므로 남겨둔다(페이지만 생성 안 함).
+disableKinds = ["taxonomy", "term"]
+
 [sitemap]
   changefreq = "weekly"
   priority = 0.7
@@ -24,9 +32,6 @@ enableRobotsTXT = true
 
 [outputs]
   home = ["HTML", "RSS", "JSON", "robots"]
-  # 택소노미(tags/categories) RSS .xml 생성 차단 — 크롤 예산 낭비 + thin content 방지
-  taxonomy = ["HTML"]
-  term = ["HTML"]
 
 [params]
   defaultTheme = "auto"
@@ -284,6 +289,7 @@ enableRobotsTXT = true
     name = "date"
     weight = 10
 
+
 [taxonomies]
   category = "categories"
   tag = "tags"
@@ -296,15 +302,6 @@ enableRobotsTXT = true
   [cascade._target]
     path = "{/daily/**,/weekly/**}"
 
-# 택소노미(카테고리·태그) 페이지 noindex. robots.txt 로 크롤은 막았지만
-# meta robots 는 "index, follow" 였다 — 차단과 허용이 어긋난 상태.
-# 1건짜리 태그가 수십 개라 얇은 페이지를 양산하고, 사이트 평균 품질을
-# 끌어내린다. 사용자 탐색용으로는 그대로 쓰되 색인만 뺀다. (2026-09-01)
-[[cascade]]
-  [cascade.params]
-    robotsNoIndex = true
-  [cascade._target]
-    kind = "{term,taxonomy}"
 
 # 언어 집중(ko·en): 편집·검증 역량이 미치는 언어에만 색인을 허용한다.
 # ja/vi/id는 기계번역 비중이 높아 사이트 전체 품질 신호를 희석하므로 색인·사이트맵에서 제외한다.

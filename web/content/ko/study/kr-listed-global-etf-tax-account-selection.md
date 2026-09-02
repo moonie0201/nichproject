@@ -111,7 +111,7 @@ IRP는 연금저축보다 운용 제약이 더 강하게 느껴질 수 있습니
   <div class="scenario-header">절세계좌 체크리스트를 한 장으로 정리하기</div>
   <div class="scenario-body">
     <p>ISA, 연금저축, IRP 중 어디부터 비교해야 할지 헷갈린다면 계좌 목적, 인출 제약, 세금 포인트를 먼저 분리해 보세요.</p>
-    <p><a href="/ko/newsletter/" data-analytics-cta="click" data-analytics-campaign="taxpkg_etf_aftertax_newsletter_v1" data-analytics-content-slug="kr-listed-global-etf-tax-account-selection" data-analytics-slot="mid_body" data-analytics-variant="mid_a_learn" data-newsletter-event="newsletter_signup">뉴스레터에서 체크리스트 받기</a></p>
+    <p><a href="/ko/tools/pension-tax-credit/">연금계좌 세액공제 계산기로 내 경우 계산해 보기</a></p>
   </div>
 </aside>
 
