@@ -146,10 +146,21 @@ def verify_rule_based(
     # 목록이 두 벌이다: 여기 FORBIDDEN_IN_BODY 와 config.FORBIDDEN_PHRASES.
     # 후자는 검증 경로에 연결돼 있지 않아 죽은 규칙이었다(Codex 리뷰 지적) —
     # 1인칭 금지가 후자에만 있다. 둘을 합치되 중복은 한 번만 보고한다.
-    from auto_publisher.compliance import find_forbidden_phrases
+    # 부분문자열(f in html)로 검사하면 정상 한국어가 걸린다. 실측(2026-09-03):
+    #   "규제가 적용되므로"   → "제가 " 오탐
+    #   "세액공제가 발생하며" → "제가 " 오탐
+    #   "나타나는 자산"       → "나는 " 오탐
+    # 금융 글에서 ~제가 로 끝나는 단어(규제·공제·세제·면제·통제)는 피할 수
+    # 없으므로 어떤 모델도 통과하지 못한다. 같은 토픽을 low/medium 으로
+    # 돌렸더니 둘 다 재시도를 2회 다 쓰고 실패했는데 위반이 전부 오탐이었다 —
+    # 글 1편당 LLM 호출이 3배로 나가고 있었다.
+    # compliance._phrase_pattern 이 이미 앞쪽 경계 (?<![가-힣]) 로 이 문제를
+    # 풀어 놨다. 목록만 다를 뿐 같은 검사이므로 같은 매처를 쓴다.
+    from auto_publisher.compliance import find_forbidden_phrases, _phrase_pattern
+    _haystack = html + " " + title
     hits = dict.fromkeys(
-        [f for f in FORBIDDEN_IN_BODY.get(lang, []) if f in html or f in title]
-        + find_forbidden_phrases(html + " " + title, lang)
+        [f for f in FORBIDDEN_IN_BODY.get(lang, []) if _phrase_pattern(f).search(_haystack)]
+        + find_forbidden_phrases(_haystack, lang)
     )
     issues.extend(f"금지어: '{f}'" for f in hits)
 
