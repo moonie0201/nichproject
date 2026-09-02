@@ -15,6 +15,25 @@
     return n < 0 || !isFinite(n) ? 0 : n;
   };
 
+  /* 연율(%) 입력. 금액과 달리 음수가 의미 있는 값이라 그대로 살린다.
+     이전에는 clampNonNeg 를 써서 -5% 수익률·-2% 물가·-27% 배당성장이
+     전부 조용히 0 이 됐다 — 입력칸에는 -27 이 남아 있는데 계산은 0 으로
+     돌아, 하락·삭감 시나리오가 "아무 일도 없음"으로 표시됐다.
+     -100% 이하는 (1+r)^(1/12) 가 NaN 이 되므로 그 직전에서 막는다. */
+  var RATE_FLOOR = -99.99;
+  IQ.rate = function (pct) {
+    var n = IQ.num(pct, 0);
+    if (!isFinite(n)) return 0;
+    return n < RATE_FLOOR ? RATE_FLOOR : n;
+  };
+
+  /* 기간 입력을 허용 범위로 자르되, 자른 값을 돌려줘 호출자가 입력칸에
+     되쓸 수 있게 한다. 예전에는 조용히 잘라서 200년을 넣어도 화면엔 200,
+     계산은 100년이었다. */
+  IQ.clampYears = function (v, max) {
+    return Math.max(1, Math.min(max, Math.round(IQ.num(v, 1))));
+  };
+
   /* ---- currency ---- */
   IQ.convert = function (amountUsd, currency, rates) {
     var rate = (rates && rates[currency]) ? rates[currency] : 1;
@@ -52,8 +71,8 @@
   IQ.projectDividends = function (opts) {
     var principal = IQ.clampNonNeg(opts.principalUsd);
     var yld = IQ.clampNonNeg(opts.yieldPct) / 100;
-    var growth = IQ.clampNonNeg(opts.growthPct) / 100;
-    var years = Math.max(1, Math.min(60, Math.round(IQ.num(opts.years, 1))));
+    var growth = IQ.rate(opts.growthPct) / 100;
+    var years = IQ.clampYears(opts.years, 60);
     var reinvest = !!opts.reinvest;
 
     var balance = principal;
@@ -76,6 +95,7 @@
 
     return {
       rows: rows,
+      years: years,
       finalBalanceUsd: balance,
       firstAnnualDivUsd: firstAnnualDiv,
       firstMonthlyDivUsd: firstAnnualDiv / 12,
@@ -85,7 +105,7 @@
 
   /* ---- monthly rate helpers ---- */
   IQ.monthlyReturn = function (annualPct) {
-    return Math.pow(1 + IQ.clampNonNeg(annualPct) / 100, 1 / 12) - 1;
+    return Math.pow(1 + IQ.rate(annualPct) / 100, 1 / 12) - 1;
   };
   IQ.monthlyFee = function (annualFeePct) {
     return IQ.clampNonNeg(annualFeePct) / 100 / 12;
@@ -98,7 +118,7 @@
   IQ.projectDCA = function (opts) {
     var balance = IQ.clampNonNeg(opts.initialUsd);
     var monthly = IQ.clampNonNeg(opts.monthlyUsd);
-    var years = Math.max(1, Math.min(70, Math.round(IQ.num(opts.years, 1))));
+    var years = IQ.clampYears(opts.years, 70);
     var mRet = IQ.monthlyReturn(opts.annualReturnPct);
     var contributed = balance;
     var rows = [];
@@ -116,6 +136,7 @@
     }
     return {
       rows: rows,
+      years: years,
       finalBalanceUsd: balance,
       totalContributedUsd: contributed,
       totalGainUsd: balance - contributed
@@ -126,7 +147,7 @@
      opts: { initialUsd, monthlyUsd, years, annualReturnPct, feeAPct, feeBPct }
      monthly compound minus monthly fee. Returns finals + difference + yearly rows. */
   IQ.compareFees = function (opts) {
-    var years = Math.max(1, Math.min(70, Math.round(IQ.num(opts.years, 1))));
+    var years = IQ.clampYears(opts.years, 70);
     var monthly = IQ.clampNonNeg(opts.monthlyUsd);
     var init = IQ.clampNonNeg(opts.initialUsd);
     var mRet = IQ.monthlyReturn(opts.annualReturnPct);
@@ -138,7 +159,7 @@
       b = b * (1 + mRet - mFeeB) + monthly;
       if (m % 12 === 0) rows.push({ year: m / 12, aUsd: a, bUsd: b, diffUsd: a - b });
     }
-    return { rows: rows, finalAUsd: a, finalBUsd: b, differenceUsd: a - b };
+    return { rows: rows, years: years, finalAUsd: a, finalBUsd: b, differenceUsd: a - b };
   };
 
   /* ---- FIRE / target-amount: months until balance >= target ----
@@ -172,8 +193,8 @@
      futureCostUsd = 같은 구매력 유지에 필요한 미래 명목금액; presentValueUsd = 미래 amount의 현재가치 */
   IQ.inflation = function (opts) {
     var amount = IQ.clampNonNeg(opts.amountUsd);
-    var years = Math.max(1, Math.min(100, Math.round(IQ.num(opts.years, 1))));
-    var f = IQ.clampNonNeg(opts.annualInflationPct) / 100;
+    var years = IQ.clampYears(opts.years, 100);
+    var f = IQ.rate(opts.annualInflationPct) / 100;
     var factor = Math.pow(1 + f, years);
     var rows = [];
     for (var y = 1; y <= years; y++) {
@@ -182,6 +203,7 @@
     }
     return {
       rows: rows,
+      years: years,
       futureCostUsd: amount * factor,
       presentValueUsd: amount / factor,
       lostPct: (1 - 1 / factor) * 100

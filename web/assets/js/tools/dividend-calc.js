@@ -70,6 +70,9 @@
       years: s.y,
       reinvest: !!s.r
     });
+    /* 계산에 실제로 쓰인 기간을 입력칸에 되쓴다 — 범위를 넘겨 입력해도
+       화면 값과 계산 값이 어긋나지 않게 한다. (2026-09-02) */
+    if (elPeriod && proj.years !== undefined) elPeriod.value = proj.years;
     var fmt = function (usd) { return IQ.formatMoney(IQ.convert(usd, cur, fxRates), cur); };
 
     $("iq-res-annual").textContent = fmt(proj.firstAnnualDivUsd);

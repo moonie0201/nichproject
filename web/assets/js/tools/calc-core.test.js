@@ -67,6 +67,39 @@ const fee1 = IQ.compareFees({
 });
 assert.ok(fee1.finalAUsd > fee1.finalBUsd, "저보수가 더 커야 한다");
 
+/* ---- 음수 비율은 살아 있어야 한다 ----
+   이전에는 clampNonNeg 로 -5% 수익률·-2% 물가·-27% 배당성장이 조용히 0 이
+   됐다. 입력칸에는 음수가 남아 있는데 계산은 0 이라, 하락·삭감 시나리오가
+   "아무 일도 없음"으로 표시됐다. */
+assert.ok(IQ.monthlyReturn(-5) < 0, "마이너스 수익률은 음의 월수익률이어야 한다");
+const dcaLoss = IQ.projectDCA({ initialUsd: 10000, monthlyUsd: 500, years: 20, annualReturnPct: -5 });
+assert.ok(dcaLoss.finalBalanceUsd < dcaLoss.totalContributedUsd, "하락장이면 납입액보다 적어야 한다");
+assert.ok(isFinite(dcaLoss.finalBalanceUsd), "NaN 이 새면 안 된다");
+
+const defl = IQ.inflation({ amountUsd: 1000, years: 10, annualInflationPct: -2 });
+assert.ok(defl.futureCostUsd < 1000, "디플레이션이면 미래비용이 줄어야 한다");
+assert.ok(defl.lostPct < 0, "구매력이 늘면 손실률은 음수");
+
+/* 배당 삭감 — 이 사이트에 "SCHD 배당 27% 삭감" 기사가 있다 */
+const cut = IQ.projectDividends({ principalUsd: 100000, yieldPct: 3.25, growthPct: -27, years: 10, reinvest: true });
+const flat = IQ.projectDividends({ principalUsd: 100000, yieldPct: 3.25, growthPct: 0, years: 10, reinvest: true });
+assert.ok(cut.cumulativeDivUsd < flat.cumulativeDivUsd, "삭감이 반영돼야 한다");
+
+/* -100% 이하는 NaN 을 만들므로 바닥에서 막힌다 */
+assert.ok(isFinite(IQ.monthlyReturn(-100)), "-100% 에서 NaN 이 나면 안 된다");
+assert.ok(isFinite(IQ.monthlyReturn(-500)), "-500% 에서도 NaN 이 나면 안 된다");
+assert.strictEqual(IQ.rate(-500), -99.99);
+assert.strictEqual(IQ.rate(7), 7, "정상 범위는 그대로");
+
+/* ---- 기간 자르기: 자른 값을 돌려줘 화면과 계산이 어긋나지 않게 ---- */
+assert.strictEqual(IQ.clampYears(200, 100), 100);
+assert.strictEqual(IQ.clampYears(0, 100), 1);
+assert.strictEqual(IQ.clampYears(10.6, 100), 11, "반올림");
+const inf200 = IQ.inflation({ amountUsd: 1000000, years: 200, annualInflationPct: 3 });
+assert.strictEqual(inf200.years, 100, "실제 사용된 기간을 돌려줘야 한다");
+assert.ok(Math.abs(inf200.futureCostUsd - 1000000 * Math.pow(1.03, 100)) < 1e-6);
+assert.strictEqual(IQ.projectDCA({ initialUsd: 0, monthlyUsd: 100, years: 999, annualReturnPct: 5 }).years, 70);
+
 /* ---- 인플레이션: 미래비용과 현재가치는 서로 역수 관계 ---- */
 const inf = IQ.inflation({ amountUsd: 1000, years: 10, annualInflationPct: 3 });
 assert.ok(Math.abs(inf.futureCostUsd - 1000 * Math.pow(1.03, 10)) < 1e-9);
