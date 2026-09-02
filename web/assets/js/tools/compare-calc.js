@@ -75,7 +75,10 @@
   function currentState() {
     return {
       a: IQ.num(elAmount.value, 0),
-      c: elCurrency.value
+      c: elCurrency.value,
+      /* 비교 대상 종목. 이게 빠져 있어서 공유 URL 이 늘 기본 조합으로 열렸다. */
+      ta: tickerA,
+      tb: tickerB
     };
   }
 
@@ -103,6 +106,12 @@
     if (!s) return;
     if (s.a !== undefined) elAmount.value = s.a;
     if (s.c) elCurrency.value = s.c;
+    /* 공유 URL 로 들어온 종목을 select 와 표에 반영한다. */
+    if (s.ta && s.tb && allData[s.ta] && allData[s.tb] && s.ta !== s.tb) {
+      if (elA) elA.value = s.ta;
+      if (elB) elB.value = s.tb;
+      applyPair(s.ta, s.tb);
+    }
   }
 
   /* restore: URL params win over localStorage */
@@ -124,8 +133,15 @@
     if (!elResult.hidden) render();
   });
   if (elA && elB) {
-    function onPair() {
-      if (elA.value === elB.value) return;   // 같은 티커끼리 비교는 의미 없다
+    function onPair(ev) {
+      /* 같은 티커끼리 비교는 의미가 없다. 예전에는 그냥 return 해서 select 는
+         바뀐 채로, 표와 결과는 이전 조합인 상태가 됐다 — 화면이 서로 다른
+         두 가지를 말했다. 방금 바꾼 쪽을 되돌려 표시와 상태를 맞춘다. */
+      if (elA.value === elB.value) {
+        var changed = ev && ev.target === elB ? elB : elA;
+        changed.value = changed === elB ? tickerB : tickerA;
+        return;
+      }
       applyPair(elA.value, elB.value);
       render();
     }
