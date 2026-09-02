@@ -27,6 +27,19 @@ VERIFIER_MODEL = os.getenv("VERIFIER_MODEL", "google/gemini-2.0-flash-exp:free")
 
 from auto_publisher.config import BANNED_KO_FINANCIAL, BANNED_EN_FINANCIAL
 
+# 문맥에 따라 갈리는 표현. 단순 목록에 넣으면 정상 문장을 잡는다.
+#   "보유 기간이 20년 이상으로 길어질수록…"  ← 비교 표현(정상)
+#   "이상으로 오늘 내용을 마치겠습니다."      ← 맺음말 상투구(금지)
+# 세금·투자 글에서 금액·기간 비교는 피할 수 없어 오탐이 반복됐다.
+# 뒤에 맺음 동사가 오는 경우만 잡는다. (2026-09-03)
+CONTEXTUAL_FORBIDDEN = {
+    "ko": [
+        # 맺음 동사: 마치다/마무리하다/끝내다/줄이다 계열의 활용형을 넓게 본다.
+        # "마치겠습니다", "마칩니다", "마무리합니다", "줄이겠습니다" 등.
+        (re.compile(r"이상으로[^.\n]{0,25}?(마치|마칩|마무리|끝내|끝맺|줄이)"), "이상으로(맺음말)"),
+    ],
+}
+
 FORBIDDEN_IN_BODY = {
     "ko": ["매수하세요", "사야 한다", "팔아야 한다", "추천합니다", "투자 권유",
            "BUY 신호", "SELL 신호", "완벽 가이드", "총정리",
@@ -36,7 +49,7 @@ FORBIDDEN_IN_BODY = {
            # 남아 문장이 무너졌고(“연말정산 를  정리했습니다”), 그 자체가 AI 티로
            # 읽혔다. 삭제 대신 여기서 잡아 재생성시킨다.
            "살펴보겠습니다", "알아보겠습니다", "정리해 드리겠습니다",
-           "해드리겠습니다", "도움이 되셨으면", "마치며", "이상으로",
+           "해드리겠습니다", "도움이 되셨으면", "마치며",
            "다음과 같이"],
     "en": [
         "Buy now", "Sell now", "You should buy", "Recommended to buy",
@@ -163,6 +176,9 @@ def verify_rule_based(
         + find_forbidden_phrases(_haystack, lang)
     )
     issues.extend(f"금지어: '{f}'" for f in hits)
+    for pat, label in CONTEXTUAL_FORBIDDEN.get(lang, []):
+        if pat.search(_haystack):
+            issues.append(f"금지어: '{label}'")
 
     # 자본시장법/금융소비자보호법/유사수신법 위반 표현
     fin_violations = check_financial_compliance(html + " " + title, lang)

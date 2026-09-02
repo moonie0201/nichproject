@@ -64,3 +64,40 @@ def test_real_first_person_still_caught(text):
 def test_sentence_start_first_person_caught():
     """문장 첫머리의 1인칭도 잡아야 한다."""
     assert _banned_hits("제가 보기에는 연금저축이 낫다.")
+
+
+# ── 맺음말 상투구 vs 정상 어휘 ────────────────────────────────
+#
+# "이상으로", "마치며" 같은 항목은 맺음말 상투구("이상으로 마치겠습니다")를
+# 잡으려고 넣었다. 그런데 같은 글자가 정상 문장에도 나온다.
+#
+#   "보유 기간이 20년 이상으로 길어질수록…"   ← 정상 비교 표현
+#   "250만원 이상으로 실현하면…"              ← 세금 글에서 필수 표현
+#
+# 앞쪽 경계 (?<![가-힣]) 만으로는 못 막는다 — 앞이 공백이라 통과한다.
+# 세금·투자 글에서 금액·기간 비교는 피할 수 없으므로 오탐이 반복된다.
+
+def test_comparative_isang_is_not_closing_cliche():
+    """'N 이상으로 ~하다' 는 비교 표현이지 맺음말이 아니다."""
+    assert _banned_hits_all("보유 기간이 20년 이상으로 길어질수록 복리가 커진다.") == []
+    assert _banned_hits_all("차익을 250만원 이상으로 실현하면 세금이 붙는다.") == []
+
+
+def test_real_closing_cliche_still_caught():
+    """진짜 맺음말 상투구는 그대로 잡아야 한다."""
+    assert _banned_hits_all("이상으로 오늘 내용을 마치겠습니다.")
+    assert _banned_hits_all("이상으로 정리를 마칩니다.")
+
+
+def _banned_hits_all(text):
+    """1인칭 외 금지어까지 포함해 잡힌 항목을 돌려준다."""
+    from auto_publisher import content_verifier as cv
+    post = {
+        "title": "해외주식 양도소득세 정리",
+        "content_html": f"<p>{text}</p>",
+        "meta_description": "설명",
+        "tags": ["양도소득세"],
+        "primary_keyword": "양도소득세",
+    }
+    ok, issues, warnings = cv.verify_rule_based(post, None, "ko", min_len=0)
+    return [i for i in issues if "금지어" in i]

@@ -22,9 +22,12 @@
 ## 환경변수 (`.env`)
 - `OPENROUTER_API_KEY` — OpenRouter (영상 LLM 폴백 + market post)
 - `LLM_PRIMARY_BACKEND=agy` — 콘텐츠 LLM 우선 (gemini CLI 는 2026-09-01 제외)
-- `AGY_MODEL=gemini-3.7-flash-low` — agy 모델 고정. `low` 는 추론 강도 최소 →
-  토큰 소비 최소(구독 한도 보호). 지정하지 않으면 agy 기본값이 쓰이는데
-  무엇인지 기록에 남지 않는다. 선택지는 `agy models` 로 확인.
+- `AGY_MODEL=gemini-3.7-flash-medium` — agy 모델 고정. 선택지는 `agy models`,
+  접미사 `low/medium/high` 는 추론 강도. 지정하지 않으면 agy 기본값이 쓰이는데
+  무엇인지 기록에 남지 않는다.
+  실측(2026-09-03, 3토픽×2모델): 재시도율·총 호출이 low 와 같아 `low` 가 싸지
+  않았고, 품질은 medium 이 검산되는 숫자를 냈다. `low` 는 근거 없는 수치와
+  시장 데이터 할루시네이션을 냈다.
 - `TIKTOK_CLIENT_KEY/SECRET/ENABLED=true` — TikTok 자동화
 - `META_ACCESS_TOKEN/IG_USER_ID` — Instagram Reels (Meta 24h 대기)
 - `FFMPEG_VIDEO_CODEC=h264_nvenc` — GPU 인코딩
@@ -91,7 +94,7 @@ venv/bin/python3 -m auto_publisher.paperclip_audit alert
 
 ### 영상 합성이 느릴 때
 1. **GPU 사용 확인**: `nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader`
-2. **agy 모델 확인**: `grep AGY_MODEL .env` (gemini-3.7-flash-low 권장 — 토큰 최소)
+2. **agy 모델 확인**: `grep AGY_MODEL .env` (gemini-3.7-flash-medium 권장 — 실측상 low 와 호출 수가 같고 품질이 낫다)
 3. **SKIP_LONG_VIDEO 활성화**: `.env`에 `SKIP_LONG_VIDEO=true` (쇼츠만 만듦)
 4. **stuck 프로세스 정리**: `pkill -f "auto_publisher.main make-video"`
 
