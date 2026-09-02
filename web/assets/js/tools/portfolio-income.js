@@ -19,9 +19,11 @@
   var tickersEl = document.getElementById("iq-tickers");
   if (tickersEl) { try { tickerData = JSON.parse(tickersEl.textContent).tickers || {}; } catch (e) {} }
 
-  var TICKER_LIST = Object.keys(tickerData).length
-    ? Object.keys(tickerData)
-    : ["SCHD", "JEPI", "VYM", "JEPQ", "QYLD", "VOO", "SPY"];
+  /* 티커 데이터가 없으면 목록도 비운다. 예전에는 하드코딩된 이름 7개로
+     폴백해서, 수익률·비용이 전부 0 인 채로 화면이 멀쩡하게 채워졌다 —
+     데이터 로드 실패가 "배당수익률 0%" 라는 답처럼 보였다. (2026-09-02) */
+  var TICKER_LIST = Object.keys(tickerData);
+  var hasTickerData = TICKER_LIST.length > 0;
 
   var $ = function (id) { return document.getElementById(id); };
   var elRowsContainer = $("iq-pi-rows");
@@ -93,6 +95,8 @@
   }
 
   function render() {
+    /* 데이터가 없으면 숫자를 지어내지 않는다. */
+    if (!hasTickerData) { elResult.hidden = true; return; }
     var s = currentState();
     var cur = IQ.safeCurrency(s.c || "USD", fxRates);
     var result = IQ.portfolioIncome({ positions: s.rows, tickerData: tickerData });
@@ -130,6 +134,22 @@
     if (s.c) elCurrency.value = s.c;
   }
 
+  if (!hasTickerData) {
+    var errEl = $("iq-pi-dataerr");
+    if (errEl) {
+      errEl.textContent =
+        "티커 데이터를 불러오지 못해 계산할 수 없습니다. 잠시 후 새로고침해 주세요. " +
+        "문제가 계속되면 문의 페이지로 알려 주세요.";
+      errEl.hidden = false;
+    }
+    ["iq-pi-add", "iq-pi-calc", "iq-pi-share"].forEach(function (id) {
+      var b = $(id);
+      if (b) { b.disabled = true; b.setAttribute("aria-disabled", "true"); }
+    });
+    elResult.hidden = true;
+    return;   /* 기본 행도 만들지 않는다 — 빈 껍데기가 정상처럼 보이면 안 된다 */
+  }
+
   /* init default rows */
   DEFAULTS.forEach(function (d) { addRow(d.ticker, d.amountUsd); });
 
@@ -152,7 +172,7 @@
   }
   IQ.initCurrency(elCurrency, Object.keys(urlParams).length ? urlParams : IQ.load(storeKey), defaultCurrency);
 
-  $("iq-pi-add").addEventListener("click", function () { addRow(TICKER_LIST[0], 0); });
+  $("iq-pi-add").addEventListener("click", function () { addRow(TICKER_LIST[0] || "", 0); });
   $("iq-pi-calc").addEventListener("click", render);
   $("iq-pi-reset").addEventListener("click", function () {
     elRowsContainer.innerHTML = "";
