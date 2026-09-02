@@ -2208,6 +2208,10 @@ def fix_html_block_spacing(text: str) -> str:
 _EEAT_BASE_URL = "https://investiqs.net"
 _EEAT_DEFAULT_AUTHOR = "InvestIQs Research"
 _EEAT_DEFAULT_VERIFIED_BY = "rule_based_validation"
+# 사람이 개별 글을 발행 전에 검토하지 않는다. 그 사실을 기본값으로 박아 둔다 —
+# 비워 두면 "검수했다" 로 읽히거나, 나중에 누군가 그럴듯한 값을 채워 넣는다.
+# 사이트의 editorial-policy 도 같은 내용을 명시한다. (2026-09-02)
+_EEAT_DEFAULT_REVIEWED_BY = "편집자 미검토 — AI 자동 발행"
 _CONFIDENCE_LEVELS = {"low", "medium", "high", "very_high"}
 _EEAT_DEFAULT_DISCLAIMER = (
     "본 콘텐츠는 정보 제공 및 교육 목적이며, 투자 결정은 투자자 본인의 판단과 책임입니다. "
@@ -2391,6 +2395,9 @@ def build_eeat_frontmatter(
         "authorBio": author_bio
         or "투자/재테크 전문 에디터 팀. 공시 자료와 실데이터를 기반으로 분석합니다.",
         "verifiedBy": verified_by or _EEAT_DEFAULT_VERIFIED_BY,
+        # reviewed_by 를 인자로 받아 놓고 쓰지 않아 필드가 통째로 빠져 있었다.
+        # 2026-08-08 커밋에서 사라진 뒤 테스트가 25일간 빨간 채로 방치됐다.
+        "reviewedBy": reviewed_by or _EEAT_DEFAULT_REVIEWED_BY,
         "human_reviewed": False,
         "description": meta_description or f"{title} — 실데이터 기반 투자 정보",
         "canonicalURL": canonical,

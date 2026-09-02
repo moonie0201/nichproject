@@ -366,22 +366,41 @@ def refresh_fx():
         return False
 
     rates = payload.get("rates") or {}
-    got = {}
+    prev = fx.get("rates") or {}
+    got, missing = {}, []
     for cur in FX_CURRENCIES:
         v = rates.get(cur)
         # 환율이 0 이하거나 없으면 그 통화만 건너뛴다. 0 을 쓰면 모든 금액이 0 이 된다.
         if isinstance(v, (int, float)) and v > 0:
             got[cur] = round(float(v), 4)
         else:
-            print(f"  fx {cur}: 값 없음 — 기존 값 유지")
+            missing.append(cur)
 
     if not got:
         print("  fx: 받은 값이 하나도 없다 — 갱신하지 않는다")
         return False
 
-    fx["rates"] = {"USD": 1}
-    fx["rates"].update(got)
-    fx["data_as_of"] = payload.get("date") or datetime.date.today().isoformat()
+    # 못 받은 통화는 직전 값을 살린다. 지워 버리면 safeCurrency 가 USD 로
+    # 강등해서 한국어 페이지가 통째로 달러 표기가 된다 — 값이 조금 낡은
+    # 것보다 통화가 사라지는 쪽이 훨씬 나쁘다.
+    # FX_CURRENCIES 에서 빠진 통화(예: VND)는 함께 정리한다.
+    out = {"USD": 1}
+    for cur in FX_CURRENCIES:
+        if cur in got:
+            out[cur] = got[cur]
+        elif isinstance(prev.get(cur), (int, float)) and prev[cur] > 0:
+            out[cur] = prev[cur]
+            print(f"  fx {cur}: 값 없음 — 직전 값 {prev[cur]} 유지")
+        else:
+            print(f"  fx {cur}: 값 없음, 직전 값도 없음 — 제외")
+    fx["rates"] = out
+
+    # 하나라도 못 받았으면 날짜를 올리지 않는다. 낡은 값이 섞여 있는데
+    # 오늘 날짜를 찍으면 전부 최신인 척하게 되고, 신선도 알림도 안 뜬다.
+    if missing:
+        print(f"  fx: {', '.join(missing)} 누락 — data_as_of 를 올리지 않는다")
+    else:
+        fx["data_as_of"] = payload.get("date") or datetime.date.today().isoformat()
     fx["source"] = "European Central Bank reference rates (via Frankfurter API)"
     fx["source_url"] = "https://www.ecb.europa.eu/stats/eurofxref/"
     _atomic_write_json(path, fx)
