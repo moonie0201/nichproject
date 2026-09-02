@@ -63,8 +63,12 @@
     return (rates && isFinite(rates[currency]) && rates[currency] > 0) ? currency : "USD";
   };
 
+  /* 계산 범위를 넘겨 Infinity·NaN 이 되면 금액을 지어내지 않는다. 예전에는
+     0 으로 바꿔서, 계산 실패가 "잔액 0원" 이라는 멀쩡한 답처럼 보였다.
+     (2026-09-02) */
+  IQ.OUT_OF_RANGE = "계산 범위 초과";
   IQ.formatMoney = function (amount, currency) {
-    if (!isFinite(amount)) amount = 0;
+    if (!isFinite(amount)) return IQ.OUT_OF_RANGE;
     var noDecimals = { JPY: 1, KRW: 1, VND: 1, IDR: 1 };
     var frac = noDecimals[currency] ? 0 : 2;
     try {
@@ -274,7 +278,10 @@
     var rows = [];
     for (i = 0; i < holdings.length; i++) {
       h = holdings[i];
-      var currentUsd = IQ.num(h.currentUsd, 0);
+      /* 총액 계산과 같은 규칙으로 정규화한다. 예전에는 총액에서만 음수를
+         제외하고 행 계산에는 원래 값을 써서, 비중 합이 100%가 아니고
+         매매금액도 상쇄되지 않았다. (2026-09-02) */
+      var currentUsd = IQ.clampNonNeg(IQ.num(h.currentUsd, 0));
       var targetPct = IQ.num(h.targetPct, 0);
       var currentPct = totalUsd > 0 ? currentUsd / totalUsd * 100 : 0;
       var targetUsd = totalUsd > 0 ? totalUsd * targetPct / 100 : 0;

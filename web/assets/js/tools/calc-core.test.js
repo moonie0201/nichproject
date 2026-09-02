@@ -183,6 +183,34 @@ sel = fakeSelect("USD");
 IQ.initCurrency(sel, null, null);
 assert.strictEqual(sel.value, "USD", "기본값이 없으면 USD");
 
+/* ---- 계산 범위 초과를 0 으로 위장하지 않는다 ----
+   예전에는 Infinity/NaN 을 0 으로 바꿔 표시해서, 계산 실패가 "잔액 0원"
+   이라는 멀쩡한 답처럼 보였다. */
+assert.strictEqual(IQ.formatMoney(Infinity, "USD"), IQ.OUT_OF_RANGE);
+assert.strictEqual(IQ.formatMoney(-Infinity, "KRW"), IQ.OUT_OF_RANGE);
+assert.strictEqual(IQ.formatMoney(NaN, "USD"), IQ.OUT_OF_RANGE);
+assert.ok(/1,234/.test(IQ.formatMoney(1234.5, "USD")), "정상값은 그대로");
+assert.ok(/0/.test(IQ.formatMoney(0, "USD")), "진짜 0 은 0 으로");
+
+const overflow = IQ.projectDCA({ initialUsd: 1e308, monthlyUsd: 0, years: 2, annualReturnPct: 50 });
+assert.ok(!isFinite(overflow.finalBalanceUsd), "범위를 넘으면 Infinity 가 된다");
+assert.strictEqual(IQ.formatMoney(overflow.finalBalanceUsd, "USD"), IQ.OUT_OF_RANGE);
+
+/* ---- 리밸런싱: 음수 보유액을 총액과 행에서 같은 규칙으로 다뤄야 한다 ----
+   예전에는 총액에서만 제외해서 비중 합이 100%가 아니고 매매금액도
+   상쇄되지 않았다. */
+const rbNeg = IQ.rebalance({
+  holdings: [
+    { label: "A", currentUsd: 100, targetPct: 50 },
+    { label: "B", currentUsd: -50, targetPct: 50 },
+  ],
+});
+assert.strictEqual(rbNeg.totalUsd, 100);
+assert.strictEqual(rbNeg.rows.reduce((s, r) => s + r.currentUsd, 0), 100, "행 합계 = 총액");
+assert.strictEqual(rbNeg.rows.reduce((s, r) => s + r.tradeUsd, 0), 0, "순매수 0");
+assert.strictEqual(rbNeg.rows.reduce((s, r) => s + r.currentPct, 0), 100, "비중 합 100%");
+assert.ok(rbNeg.rows.every((r) => r.currentPct >= 0), "음의 비중이 나오면 안 된다");
+
 /* ---- 환율 없을 때 통화 강등 (과거 사고 방지 가드) ---- */
 assert.strictEqual(IQ.safeCurrency("KRW", {}), "USD", "환율 없으면 USD 로 강등");
 assert.strictEqual(IQ.safeCurrency("KRW", { KRW: 1500 }), "KRW");

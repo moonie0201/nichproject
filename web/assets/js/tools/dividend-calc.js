@@ -56,7 +56,10 @@
       g: IQ.num(elGrowth.value, 0),
       y: IQ.num(elPeriod.value, 1),
       r: elReinvest.checked ? 1 : 0,
-      c: elCurrency.value
+      c: elCurrency.value,
+      /* 선택한 티커. 이게 빠져 있어서 공유 URL 이 늘 페이지 기본 티커의
+         배당률로 계산됐다 — 보낸 사람과 받는 사람이 다른 숫자를 봤다. */
+      t: ticker
     };
   }
 
@@ -102,6 +105,13 @@
     if (s.y !== undefined) elPeriod.value = s.y;
     if (s.r !== undefined) elReinvest.checked = !!Number(s.r);
     if (s.c) elCurrency.value = s.c;
+    /* 공유 URL 로 들어온 티커를 select 와 배당률·해설에 반영한다.
+       입력값 계산보다 먼저 적용해야 baseYield 가 맞는다. */
+    if (s.t && tickerMap[s.t]) {
+      if (elTicker) elTicker.value = s.t;
+      applyTicker(s.t);
+      storeKey = "iq-dividend:" + ticker;
+    }
   }
 
   /* restore: URL params win over localStorage */
@@ -126,6 +136,7 @@
     if (!elResult.hidden) render();
   });
   if (elTicker) {
+    /* applyState 가 이미 URL 의 티커를 반영했으면 select 값이 그것이다. */
     applyTicker(elTicker.value || ticker);
     elTicker.addEventListener("change", function () {
       applyTicker(elTicker.value);

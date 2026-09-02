@@ -26,7 +26,9 @@
   function load() {
     /* URL param wins over localStorage */
     var params = IQ.readParams();
-    if (params[SHARE_PARAM]) {
+    /* 빈 문자열도 "공유된 빈 목록" 이라는 의미다. 진릿값으로 검사하면
+       ?w= 를 받은 사람이 자기 localStorage 목록을 보게 된다. (2026-09-02) */
+    if (Object.prototype.hasOwnProperty.call(params, SHARE_PARAM)) {
       watchlist = IQ.parseWatchlist(params[SHARE_PARAM], tickerData);
     } else {
       var saved = IQ.load(STORE_KEY);
@@ -46,7 +48,11 @@
   var table = document.getElementById("iq-wl-table");
 
   function formatPct(v) {
-    if (v === null || v === undefined || !isFinite(Number(v))) return "–";
+    /* Number("") === 0 이라 빈 문자열이 "0.00%" 로 표시됐다 — 데이터가 없는
+       것과 실제 수익률 0% 가 구분되지 않았다. (2026-09-02) */
+    if (v === null || v === undefined) return "–";
+    if (typeof v === "string" && v.trim() === "") return "–";
+    if (!isFinite(Number(v))) return "–";
     return Number(v).toFixed(2) + "%";
   }
 

@@ -149,7 +149,10 @@
   var urlParams = IQ.readParams();
   if (urlParams.rows) {
     try {
-      var parsed = JSON.parse(decodeURIComponent(urlParams.rows));
+      /* IQ.readParams 가 이미 디코딩한 값이다. 여기서 또 디코딩하면
+         라벨에 %가 들어간 순간 URIError 가 나고, 아래 빈 catch 가 그걸
+         삼켜서 공유한 포트폴리오 대신 기본값이 보였다. (2026-09-02) */
+      var parsed = JSON.parse(urlParams.rows);
       if (parsed && parsed.length) {
         elRowsContainer.innerHTML = "";
         parsed.forEach(function (r) { addRow(r.label, r.currentUsd, r.targetPct); });
