@@ -64,7 +64,11 @@
     {{- $watchlist = $watchlist | append . }}
   {{- else if in $portTools $t }}
     {{- $portfolio = $portfolio | append . }}
-  {{- else if in $genCalcTools $t }}
+  {{- else }}
+    {{- /* 화이트리스트 방식이라 새 도구를 여기 등록하지 않으면 이 목록에서
+         조용히 사라진다 — 실제로 pension-tax-credit 과 overseas-capital-gains
+         가 본문 목록에서 빠져 헤더 서브메뉴에만 있었다. 분류되지 않은 도구는
+         범용 계산기로 떨어뜨려 누락 자체를 막는다. (2026-09-02) */}}
     {{- $genCalc = $genCalc | append . }}
   {{- end }}
 {{- end }}

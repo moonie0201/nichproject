@@ -1,0 +1,50 @@
+{{- /* 해외 배당 이중과세(외국납부세액) 계산기 UI. 한국 세법 전용이라 한국어 라벨을 직접 쓴다. */ -}}
+<div id="iq-ftc" class="iq-tool" data-copied-msg="{{ i18n "calc_share_copied" }}">
+
+  <div class="iq-tool__grid">
+    <div class="iq-field">
+      <label for="iq-ftc-foreign">연간 해외 배당금 (만원)</label>
+      <input type="number" id="iq-ftc-foreign" min="0" step="10" value="300">
+    </div>
+    <div class="iq-field">
+      <label for="iq-ftc-rate">현지 원천징수세율 (%)</label>
+      <input type="number" id="iq-ftc-rate" min="0" max="100" step="0.1" value="15">
+    </div>
+    <div class="iq-field">
+      <label for="iq-ftc-other">그 밖의 금융소득 (만원)</label>
+      <input type="number" id="iq-ftc-other" min="0" step="10" value="0">
+    </div>
+  </div>
+
+  <p class="iq-note">
+    미국 상장 종목의 배당은 조세조약에 따라 보통 15%가 현지에서 원천징수됩니다.
+    `그 밖의 금융소득` 에는 국내 이자·배당을 원화로 합쳐 넣으세요 — 합계가
+    2,000만원을 넘는지가 과세 방식을 가릅니다.
+  </p>
+
+  <div class="iq-tool__actions">
+    <button type="button" id="iq-ftc-calc" class="iq-btn">{{ i18n "calc_button" }}</button>
+    <button type="button" id="iq-ftc-reset" class="iq-btn iq-btn--ghost">{{ i18n "calc_reset" }}</button>
+    <button type="button" id="iq-ftc-share" class="iq-btn iq-btn--ghost">{{ i18n "calc_share" }}</button>
+  </div>
+
+  <div id="iq-ftc-result" class="iq-result" aria-live="polite" hidden>
+    <div class="iq-result__title">{{ i18n "calc_result_title" }}</div>
+    <div class="iq-result__cards">
+      <div class="iq-card"><div class="iq-card__label">국내 추가 납부액</div><div class="iq-card__value" id="iq-ftc-res-extra">–</div></div>
+      <div class="iq-card"><div class="iq-card__label">현지에서 낸 세금</div><div class="iq-card__value" id="iq-ftc-res-foreign">–</div></div>
+      <div class="iq-card"><div class="iq-card__label">금융소득 합계</div><div class="iq-card__value" id="iq-ftc-res-total">–</div></div>
+    </div>
+    <p id="iq-ftc-note" class="iq-note" hidden></p>
+    <table class="iq-table">
+      <thead><tr><th>항목</th><th>금액</th></tr></thead>
+      <tbody>
+        <tr><td>국내 배당소득세 상당액 (14%)</td><td id="iq-ftc-row-domestic">–</td></tr>
+        <tr><td>차액으로 더 내는 소득세</td><td id="iq-ftc-row-extra">–</td></tr>
+        <tr><td>지방소득세 (소득세의 10%)</td><td id="iq-ftc-row-local">–</td></tr>
+        <tr><td>돌려받지 못하는 외국납부세액</td><td id="iq-ftc-row-lost">–</td></tr>
+      </tbody>
+    </table>
+    <div class="iq-disclaimer">{{ i18n "calc_disclaimer" }}</div>
+  </div>
+</div>
