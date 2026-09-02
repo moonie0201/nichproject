@@ -214,8 +214,6 @@ def verify_semantic_gemini(
     """2차: Gemini CLI로 의미 검증. 반환: (ok, report)
     report = {"hallucination": [...], "contradiction": [...], "bad_phrasing": [...]}
     """
-    gemini_model = os.getenv("GEMINI_CLI_MODEL", "gemini-2.5-flash")
-
     source_block = json.dumps(source_data, ensure_ascii=False, indent=2) if source_data else "(없음)"
     # 본문 텍스트만 (HTML 태그 제거)
     body_text = re.sub(r"<[^>]+>", " ", post.get("content_html", ""))
@@ -244,35 +242,25 @@ def verify_semantic_gemini(
 }}
 각 배열이 비어있으면 [] 반환. 문제 없으면 모든 배열 []."""
 
-    import time
-    last_err = None
+    # 디스패처(_call_llm)를 쓴다. 예전에는 여기서 _call_gemini_cli 를 직접 부르고
+    # 자체 재시도·폴백 사다리를 따로 굴렸다. 2026-09-01 에 gemini 백엔드를
+    # 제외했는데 이 경로만 그 사실을 몰라서, 매 검증마다 이렇게 죽었다.
+    #
+    #   IneligibleTierError: This client is no longer supported for
+    #   Gemini Code Assist for individuals.
+    #
+    # 3회 재시도 + 9초 대기를 태운 뒤에야 Claude 로 넘어갔다. 팩트체커가
+    # 사실상 동작하지 않으면서 로그만 조용했다 — 이 사이트는 콘텐츠 품질로
+    # 애드센스에서 두 번 거절당했고 팩트체크가 그 방어선이다.
+    #
+    # 백엔드 순서·폴백·재시도는 _call_llm 이 이미 한다. 여기서 또 하면
+    # 설정과 어긋난 사다리가 하나 더 생길 뿐이다. (2026-09-02)
     raw = None
-    # 검증은 정확도 중요 — Gemini 3.1 Pro Preview primary (할루시네이션 catch 우수).
-    # 실패 시 Claude haiku → Ollama 폴백.
-    from auto_publisher.content_generator import _call_gemini_cli, _call_claude_cli, _call_ollama
-    verify_model = os.getenv("GEMINI_VERIFY_MODEL", "gemini-3.1-pro-preview")
-    for attempt in range(3):
-        try:
-            raw = (_call_gemini_cli(prompt, model=verify_model) or "").strip()
-            if raw:
-                break
-            raise RuntimeError("Gemini Pro Preview 빈 응답")
-        except Exception as e:
-            last_err = e
-            logger.warning(f"Gemini 검증 시도 {attempt+1}/3 실패: {e}")
-            if attempt < 2:
-                time.sleep(3 * (attempt + 1))
-    if not raw:
-        # Gemini 실패 시 Claude haiku → Ollama 순 폴백
-        try:
-            raw = (_call_claude_cli(prompt) or "").strip()
-            logger.info("Gemini 실패, Claude 검증 폴백 성공")
-        except Exception:
-            try:
-                raw = (_call_ollama(prompt) or "").strip()
-                logger.info("Claude 실패, Ollama 검증 폴백 성공")
-            except Exception as e:
-                logger.warning(f"모든 폴백 실패: {e}")
+    try:
+        from auto_publisher.content_generator import _call_llm
+        raw = (_call_llm(prompt) or "").strip()
+    except Exception as e:
+        logger.warning(f"의미 검증 호출 실패: {str(e)[:200]}")
 
     if raw is None or not raw:
         logger.warning("모든 검증 백엔드 (ollama + claude/gemini) 실패")
