@@ -6,11 +6,36 @@ import os
 from pathlib import Path
 from dotenv import load_dotenv
 
-# 프로젝트 루트의 .env 파일 로드 (워크스페이스 → 프로젝트 로컬 순으로 로드, 로컬이 우선)
 ENV_PATH = Path("/home/mh/ocstorage/workspace/.env")
 LOCAL_ENV_PATH = Path(__file__).parent.parent / ".env"
-load_dotenv(ENV_PATH)
-load_dotenv(LOCAL_ENV_PATH, override=True)
+
+
+def load_env_files(workspace_env=ENV_PATH, local_env=LOCAL_ENV_PATH) -> None:
+    """우선순위: 실제 환경변수 > 프로젝트 .env > 워크스페이스 .env
+
+    예전에는 이렇게 했다.
+
+        load_dotenv(ENV_PATH)
+        load_dotenv(LOCAL_ENV_PATH, override=True)
+
+    override=True 는 프로젝트 .env 가 워크스페이스 .env 를 이기게 하려는
+    의도였지만, 파일 값이 **실제 환경변수까지** 덮어썼다. 그래서
+
+        AGY_MODEL=gemini-3.7-flash-medium venv/bin/python3 -m auto_publisher.main
+
+    같은 일회성 오버라이드가 조용히 무시됐다. 2026-09-03 모델 벤치마크에서
+    medium 을 지정했는데 low 로 돌아 비교가 무효가 됐고, .env 를 직접 고쳐야
+    했다. cron 에서 설정을 바꿀 방법도 없었다.
+
+    python-dotenv 는 override=False 일 때 이미 있는 값을 건드리지 않는다.
+    그래서 우선순위가 높은 것부터 로드하면 된다 — 먼저 채운 쪽이 이긴다.
+    (2026-09-03)
+    """
+    load_dotenv(local_env)      # 프로젝트: 환경변수에 없는 것만 채운다
+    load_dotenv(workspace_env)  # 워크스페이스: 그러고도 빈 것만 채운다
+
+
+load_env_files()
 
 
 # --- AI API (OpenRouter 기본, GOOGLE_API_KEY 호환 유지) ---

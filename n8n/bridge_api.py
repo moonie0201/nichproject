@@ -29,9 +29,12 @@ VENV_PYTHON = str(NICHPROJECT / "venv/bin/python3")
 sys.path.insert(0, str(NICHPROJECT))
 os.chdir(NICHPROJECT)
 
-from dotenv import load_dotenv
-load_dotenv(WORKSPACE / ".env")
-load_dotenv(NICHPROJECT / ".env", override=True)
+# 우선순위: 실제 환경변수 > 프로젝트 .env > 워크스페이스 .env
+# 예전에는 여기서도 override=True 를 써서 파일이 환경변수를 덮었다.
+# config.load_env_files 와 같은 규칙을 쓰도록 통일한다 — 두 벌로 두면
+# 한쪽만 고쳐지고 왜 설정이 안 먹는지 추적이 어려워진다. (2026-09-03)
+from auto_publisher.config import load_env_files
+load_env_files(workspace_env=WORKSPACE / ".env", local_env=NICHPROJECT / ".env")
 
 from auto_publisher.dynamic_topics import inject_dynamic_topics
 from auto_publisher.config import SUPPORTED_LANGUAGES
