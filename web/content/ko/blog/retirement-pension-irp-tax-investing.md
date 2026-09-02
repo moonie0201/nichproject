@@ -25,7 +25,6 @@ faq:
 schema:
   type: "Article"
 ai_generated: false
-human_reviewed: true
 sources:
   - name: "국세청"
     url: "https://www.nts.go.kr"

@@ -3,9 +3,6 @@ title: "ISA 만기 자금, 연금저축 vs IRP 어디로 옮길까"
 date: 2026-05-22
 lastmod: 2026-07-15
 draft: false
-reviewed: true
-reviewedBy: "SEO review NIC-1065"
-human_reviewed: true
 description: "ISA 만기 자금을 연금저축이나 IRP로 옮길 때 필요한 60일 규정, 전환금액 10% 추가 한도, 최대 300만원, 인출 제약과 상품 차이를 2026년 기준으로 정리했습니다."
 keywords:
   - "ISA 만기 자금 연금저축 IRP 이전"

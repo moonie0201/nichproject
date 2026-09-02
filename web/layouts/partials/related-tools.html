@@ -9,9 +9,12 @@
 -}}
 {{- $heading := index $headings $lang | default "Related tools" }}
 
-{{- $related := .Site.RegularPages.Related . | first 20 }}
+{{- /* 관련도 상위 20개를 먼저 자른 뒤 tools 를 걸러내면, 상위가 전부 기사일
+     때 계산기가 0개 남는다 — 기사 13편 중 9편에서 "관련 도구" 박스가 통째로
+     사라져 있었다. 전체 결과에서 tools 를 먼저 걸러내고 그 다음 4개를
+     자른다. (2026-09-02) */ -}}
 {{- $toolPages := slice }}
-{{- range $related }}
+{{- range (.Site.RegularPages.Related .) }}
   {{- if eq .Type "tools" }}
     {{- $toolPages = $toolPages | append . }}
   {{- end }}

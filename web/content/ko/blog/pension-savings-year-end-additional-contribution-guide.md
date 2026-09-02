@@ -30,7 +30,6 @@ faq:
 schema:
   type: "BlogPosting"
 ai_generated: false
-human_reviewed: true
 disclaimer: "본 콘텐츠는 정보 제공 목적이며 개인별 세무·투자 조언이 아닙니다. 실제 공제 여부와 적합성은 소득구조, 기존 납입액, 계좌 종류, 금융회사 기준에 따라 달라질 수 있습니다."
 primary_keyword: "연금저축 추가납입"
 ---

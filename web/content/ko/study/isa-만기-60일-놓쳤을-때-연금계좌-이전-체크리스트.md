@@ -3,9 +3,6 @@ title: "ISA 만기 60일 놓쳤을 때 확인할 4가지"
 date: 2026-07-15
 lastmod: 2026-07-15
 draft: false
-reviewed: true
-reviewedBy: "SEO review NIC-1065"
-human_reviewed: true
 description: "ISA 만기 후 60일을 놓쳤거나 놓칠까 걱정될 때 확인할 만기일, 입금 반영일, 전환 특례, 일반계좌·재가입 대안을 2026년 기준 체크리스트로 정리했습니다."
 keywords:
   - "ISA 만기 60일 놓쳤을 때"
