@@ -138,6 +138,31 @@ const rb0 = IQ.rebalance({ holdings: [{ label: "A", currentUsd: 0, targetPct: 10
 assert.strictEqual(rb0.totalUsd, 0);
 assert.ok(rb0.rows.every((r) => isFinite(r.currentPct) && isFinite(r.tradeUsd)));
 
+/* ---- FIRE 시작 시점 판정 ----
+   루프가 m=1 부터 잔액을 굴린 뒤 비교해서, 이미 목표를 넘긴 사람도
+   "0년 1개월" 이 나왔다. */
+const already = IQ.projectFIRE({ currentUsd: 2000000, monthlyUsd: 0, annualReturnPct: 7, targetUsd: 1000000 });
+assert.strictEqual(already.reached, true);
+assert.strictEqual(already.hitMonth, 0, "이미 달성이면 걸리는 기간은 0");
+assert.strictEqual(already.years, 0);
+assert.strictEqual(already.months, 0);
+
+/* 정확히 목표와 같은 금액도 이미 달성이다 */
+assert.strictEqual(
+  IQ.projectFIRE({ currentUsd: 1000000, monthlyUsd: 0, annualReturnPct: 0, targetUsd: 1000000 }).hitMonth, 0);
+
+/* 목표 미입력은 "미도달" 과 다른 상태다 */
+const noTarget = IQ.projectFIRE({ currentUsd: 1000, monthlyUsd: 100, annualReturnPct: 7, targetUsd: 0 });
+assert.strictEqual(noTarget.hasTarget, false);
+assert.strictEqual(noTarget.reached, false);
+
+/* 정상 경로는 그대로 — 라이브 실측 17y 11m */
+const fireNormal = IQ.projectFIRE({ currentUsd: 50000, monthlyUsd: 2000, annualReturnPct: 7, targetUsd: 1000000 });
+assert.strictEqual(fireNormal.hasTarget, true);
+assert.ok(fireNormal.hitMonth > 0);
+assert.strictEqual(fireNormal.years, 17);
+assert.strictEqual(fireNormal.months, 11);
+
 /* ---- 통화 초기값: 한국어 페이지는 첫 방문에 KRW 여야 한다 ----
    select 의 첫 option 이 USD 라 예전 조건(!el.value)은 절대 참이 되지 않았고,
    data-currency="KRW" 가 무시돼 한국 사용자가 달러를 봤다. */

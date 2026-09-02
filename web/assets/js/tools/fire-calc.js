@@ -45,7 +45,13 @@
     var fmt = function (usd) { return IQ.formatMoney(IQ.convert(usd, cur, fxRates), cur); };
 
     var statusEl = $("iq-res-status");
-    if (proj.reached) {
+    if (!proj.hasTarget) {
+      /* 목표를 안 넣었으면 "70년 내 미도달" 이 아니라 판정 자체가 불가능하다. */
+      statusEl.textContent = "목표 금액을 입력하세요";
+    } else if (proj.reached && proj.hitMonth === 0) {
+      /* 현재 자산이 이미 목표 이상 — 예전에는 "0y 1m" 으로 나왔다. */
+      statusEl.textContent = reachedMsg + " — 이미 달성";
+    } else if (proj.reached) {
       statusEl.textContent = reachedMsg + " — " + proj.years + "y " + proj.months + "m";
     } else {
       statusEl.textContent = notReachedMsg;

@@ -187,13 +187,19 @@
     var mRet = IQ.monthlyReturn(opts.annualReturnPct);
     var rows = [];
     var reached = false, hitMonth = 0;
+    /* 시작 시점 검사. 루프가 m=1 부터 잔액을 먼저 굴린 뒤 비교해서, 이미
+       목표를 넘긴 사람도 "0년 1개월" 이 나왔다. 현재 자산이 목표 이상이면
+       걸리는 기간은 0 이다. (2026-09-02) */
+    if (target > 0 && balance >= target) { reached = true; hitMonth = 0; }
     for (var m = 1; m <= 70 * 12; m++) {
       balance = balance * (1 + mRet) + monthly;
       if (!reached && target > 0 && balance >= target) { reached = true; hitMonth = m; }
       if (m % 12 === 0) rows.push({ year: m / 12, balanceUsd: balance });
-      if (reached && m % 12 === 0 && m >= hitMonth) { /* keep one year past for table */ }
     }
     return {
+      /* 목표를 입력하지 않았으면 "미도달" 이 아니라 판정 자체가 불가능하다.
+         호출자가 두 상태를 구분해 안내할 수 있게 알린다. */
+      hasTarget: target > 0,
       reached: reached,
       years: reached ? Math.floor(hitMonth / 12) : null,
       months: reached ? hitMonth % 12 : null,
