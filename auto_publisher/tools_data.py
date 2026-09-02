@@ -405,6 +405,90 @@ ISSUER_URLS = {
 }
 
 
+def refresh_yields(drift_warn_pct=40.0):
+    """12개월 실적 분배율을 직접 계산해 갱신한다.
+
+    왜 발행사가 표기하는 "배당수익률" 을 그대로 쓰지 않는가:
+      상품마다 같은 이름이 다른 지표를 가리킨다. QYLD 는 30일 SEC 수익률이
+      0.02% 인데 분배율은 12.25% 다 — 600배 차이다. 커버드콜은 옵션 프리미엄이
+      SEC 공식에서 소득으로 잡히지 않기 때문이다. 어느 쪽을 쓰든 다른 상품과
+      나란히 놓으면 비교가 성립하지 않는다.
+
+      그래서 모든 티커에 같은 정의를 적용한다.
+          12개월 실적 분배율 = (최근 365일 분배금 합계) / (최근 종가) x 100
+      "지난 1년간 실제로 얼마를 받았나" 라서 계산기 목적(수령액 추정)에 맞고,
+      상품 간 비교가 성립한다. 발행사 공시와 교차 검증도 된다
+      (QYLD 자체계산 11.70% vs Global X 공시 12.25%).
+
+    원자료는 분배금 지급액과 종가다. 지급액·종가 같은 사실은 저작권 대상이
+    아니지만 Yahoo 약관은 재배포를 제한하므로, 우리가 게시하는 것은 원자료가
+    아니라 위 식으로 계산한 파생 지표이고 계산식을 methodology 에 공개한다.
+    트래픽이 붙으면 재배포 허용 유료 API 로 원자료만 바꿔 끼우면 된다.
+
+    반환: True(갱신됨) / False(실패 — 기존 값 유지)
+    """
+    import datetime
+
+    try:
+        import yfinance as yf
+    except ImportError:
+        print("  yields: yfinance 가 없다 — 건너뛴다")
+        return False
+
+    data = _load_tickers()
+    cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=365)
+    changed, failed, warnings = [], [], []
+
+    for tk, meta in data["tickers"].items():
+        try:
+            t = yf.Ticker(tk)
+            divs = t.dividends
+            divs = divs[divs.index >= cutoff]
+            px = t.history(period="5d")["Close"].dropna()
+            if not len(px) or not len(divs):
+                failed.append(f"{tk}(자료 없음)")
+                continue
+            rate = round(float(divs.sum()) / float(px.iloc[-1]) * 100, 2)
+        except Exception as e:
+            failed.append(f"{tk}({str(e)[:40]})")
+            continue
+
+        if not _sane("yield_pct", rate):
+            lo, hi = SANITY["yield_pct"]
+            failed.append(f"{tk}(범위 {lo}~{hi} 밖: {rate})")
+            continue
+
+        old = meta.get("yield_pct")
+        if old == rate:
+            continue
+        # 큰 변동은 소스가 이상해졌을 수도, 실제 변화일 수도 있다. 적용하되 알린다.
+        if isinstance(old, (int, float)) and old > 0:
+            drift = abs(rate - old) / old * 100
+            if drift >= drift_warn_pct:
+                warnings.append(f"{tk} {old}% → {rate}% ({drift:.0f}% 변동)")
+        meta["yield_pct"] = rate
+        changed.append(f"{tk} {old} → {rate}")
+
+    if failed:
+        print("  yields 실패(기존 값 유지): " + ", ".join(failed))
+    # 전부 실패했으면 아무것도 쓰지 않는다 — 날짜만 새로 찍히면 최신인 척한다.
+    if not changed:
+        print("  yields: 바뀐 값 없음 — data_as_of 유지")
+        return False
+
+    data["data_as_of"] = datetime.date.today().isoformat()
+    data["yield_metric"] = "trailing_12m_distribution_rate"
+    data["yield_metric_note"] = (
+        "12개월 실적 분배율 = 최근 365일 분배금 합계 ÷ 최근 종가. "
+        "상품마다 정의가 다른 '배당수익률' 대신 모든 티커에 같은 식을 적용했습니다."
+    )
+    _atomic_write_json(DATA_DIR / "tickers.json", data)
+    print("  yields 갱신: " + ", ".join(changed))
+    if warnings:
+        print("  큰 변동 확인 필요: " + "; ".join(warnings))
+    return True
+
+
 def update_tickers(fields=("yield_pct",)):
     """발행사 공식 수치를 대화형으로 받아 갱신한다.
 
@@ -752,6 +836,8 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "generate"
     if cmd == "refresh-fx":
         sys.exit(0 if refresh_fx() else 1)
+    elif cmd == "refresh-yields":
+        sys.exit(0 if refresh_yields() else 1)
     elif cmd == "update-tickers":
         update_tickers()
     elif cmd == "check":

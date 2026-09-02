@@ -203,6 +203,10 @@
   <ul>
     <li>{{ $t.s1 }}</li>
     {{- if $usesFx }}<li>{{ $t.s2 }}</li>{{- end }}
+    {{- /* 배당수익률은 상품마다 다른 지표를 가리킨다 — QYLD 는 30일 SEC 수익률이
+         0.02% 인데 분배율은 12%대다. 어떤 정의를 썼는지 밝히지 않으면 비교가
+         성립하지 않는다. (2026-09-02) */ -}}
+    {{- with $data.yield_metric_note }}<li>{{ . }}</li>{{- end }}
     {{- with $data }}<li>{{ $t.asof }}: <strong>{{ .data_as_of }}</strong></li>{{- end }}
   </ul>
   {{- end }}

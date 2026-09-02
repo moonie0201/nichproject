@@ -2,8 +2,11 @@
 # 계산기 데이터 갱신 — 환율은 매일 자동, 티커는 오래되면 알림.
 #
 # 환율은 ECB 공표 참조환율(공공 데이터)이라 자동 갱신에 문제가 없다.
-# ETF 배당률·보수는 발행사 페이지가 전부 JS 렌더링이고 Schwab 은 봇을
-# 차단해서 자동 수집을 하지 않는다. 대신 오래되면 알려서 사람이 5분 쓰게 한다.
+# 배당률은 발행사 표기를 긁어오지 않는다 — 페이지가 전부 JS 렌더링이고
+# Schwab 은 봇을 403 으로 막는다. 대신 분배금 이력과 종가로 12개월 실적
+# 분배율을 직접 계산한다. 상품마다 정의가 다른 "배당수익률" 을 그대로 쓰면
+# 비교가 성립하지 않는다(QYLD: SEC 수익률 0.02% vs 분배율 12.25%).
+# 운용보수는 연 단위로만 바뀌므로 자동화하지 않고 update-tickers 로 손본다.
 #
 # cron 예시 (매일 07:10 KST):
 #   10 7 * * * /home/mh/ocstorage/workspace/nichproject/scripts/refresh_tools_data.sh
@@ -35,12 +38,18 @@ if ! "$PY" -m auto_publisher.tools_data refresh-fx; then
   notify "InvestIQs: 환율 갱신 실패. 기존 값을 유지 중입니다. 로그: $LOG"
 fi
 
-# 2) 신선도 — 티커 데이터가 오래되면 사람이 손대야 한다.
-if ! "$PY" -m auto_publisher.tools_data check; then
-  notify "InvestIQs: 계산기 데이터가 ${MAX_AGE_DAYS}일 넘게 오래됐습니다. \`venv/bin/python3 -m auto_publisher.tools_data update-tickers\` 로 갱신하세요."
+# 2) 배당률 — 12개월 실적 분배율을 직접 계산해 갱신한다. 주 1회면 충분하다
+#    (분배금은 월·분기 단위로 들어온다). 요일을 고정해 매일 두드리지 않는다.
+if [ "$(date +%u)" = "1" ] || [ "${FORCE_YIELDS:-0}" = "1" ]; then
+  "$PY" -m auto_publisher.tools_data refresh-yields
 fi
 
-# 3) 환율이 바뀌었으면 사이트에 반영한다. 변경이 없으면 배포하지 않는다.
+# 3) 신선도 — 자동 갱신이 계속 실패하면 사람이 알아야 한다.
+if ! "$PY" -m auto_publisher.tools_data check; then
+  notify "InvestIQs: 계산기 데이터가 ${MAX_AGE_DAYS}일 넘게 갱신되지 않았습니다. 자동 갱신이 실패하고 있을 수 있습니다. 로그: $LOG"
+fi
+
+# 4) 데이터가 바뀌었으면 사이트에 반영한다. 변경이 없으면 배포하지 않는다.
 if ! git -C "$ROOT" diff --quiet -- web/data/tools/; then
   echo "데이터 변경 감지 — 빌드·배포"
   cd "$ROOT/web" || exit 1
