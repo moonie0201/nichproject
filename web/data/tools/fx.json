@@ -1,12 +1,12 @@
 {
-  "data_as_of": "2026-06-14",
-  "source": "Yahoo Finance (via yfinance)",
+  "data_as_of": "2026-09-01",
+  "source": "European Central Bank reference rates (via Frankfurter API)",
   "base": "USD",
   "rates": {
     "USD": 1,
-    "KRW": 1517.89,
-    "JPY": 160.185,
-    "VND": 26250.0,
-    "IDR": 17916.0
-  }
+    "KRW": 1374.61,
+    "JPY": 160.16,
+    "IDR": 17745.0
+  },
+  "source_url": "https://www.ecb.europa.eu/stats/eurofxref/"
 }

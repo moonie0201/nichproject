@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# 계산기 데이터 갱신 — 환율은 매일 자동, 티커는 오래되면 알림.
+#
+# 환율은 ECB 공표 참조환율(공공 데이터)이라 자동 갱신에 문제가 없다.
+# ETF 배당률·보수는 발행사 페이지가 전부 JS 렌더링이고 Schwab 은 봇을
+# 차단해서 자동 수집을 하지 않는다. 대신 오래되면 알려서 사람이 5분 쓰게 한다.
+#
+# cron 예시 (매일 07:10 KST):
+#   10 7 * * * /home/mh/ocstorage/workspace/nichproject/scripts/refresh_tools_data.sh
+set -uo pipefail
+
+ROOT="/home/mh/ocstorage/workspace/nichproject"
+PY="$ROOT/venv/bin/python3"
+LOG="/tmp/tools_data_refresh.log"
+MAX_AGE_DAYS=45
+
+cd "$ROOT" || exit 1
+exec >>"$LOG" 2>&1
+echo "=== $(date '+%F %T') refresh_tools_data ==="
+
+notify() {
+  # Discord webhook 이 있으면 알린다. 없으면 로그만 남긴다.
+  local msg="$1"
+  echo "ALERT: $msg"
+  local hook
+  hook=$(grep -m1 '^DISCORD_WEBHOOK_URL=' "$ROOT/.env" 2>/dev/null | cut -d= -f2-)
+  [ -z "$hook" ] && return 0
+  curl -s -m 15 -X POST -H 'Content-Type: application/json' \
+    -d "$(printf '{"content": %s}' "$(printf '%s' "$msg" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))')")" \
+    "$hook" >/dev/null || true
+}
+
+# 1) 환율 — 실패해도 기존 값을 유지하므로 사이트가 깨지지 않는다.
+if ! "$PY" -m auto_publisher.tools_data refresh-fx; then
+  notify "InvestIQs: 환율 갱신 실패. 기존 값을 유지 중입니다. 로그: $LOG"
+fi
+
+# 2) 신선도 — 티커 데이터가 오래되면 사람이 손대야 한다.
+if ! "$PY" -m auto_publisher.tools_data check; then
+  notify "InvestIQs: 계산기 데이터가 ${MAX_AGE_DAYS}일 넘게 오래됐습니다. \`venv/bin/python3 -m auto_publisher.tools_data update-tickers\` 로 갱신하세요."
+fi
+
+# 3) 환율이 바뀌었으면 사이트에 반영한다. 변경이 없으면 배포하지 않는다.
+if ! git -C "$ROOT" diff --quiet -- web/data/tools/; then
+  echo "데이터 변경 감지 — 빌드·배포"
+  cd "$ROOT/web" || exit 1
+  # 심사 모드면 축소 overlay 로, 아니면 기본 설정으로 빌드한다.
+  CONFIG_ARGS=()
+  [ -f "$ROOT/.adsense_review" ] && CONFIG_ARGS=(--config hugo.toml,hugo.adsense.toml)
+  rm -rf public
+  if hugo "${CONFIG_ARGS[@]}" --gc --minify; then
+    set -a; . "$ROOT/.env"; set +a
+    npx wrangler pages deploy public --project-name invest-korea --branch main \
+      && echo "배포 완료" \
+      || notify "InvestIQs: 환율은 갱신됐으나 배포에 실패했습니다. 로그: $LOG"
+  else
+    notify "InvestIQs: 환율 갱신 후 Hugo 빌드 실패. 로그: $LOG"
+  fi
+else
+  echo "데이터 변경 없음 — 배포 생략"
+fi
+
+echo "=== 종료 $(date '+%F %T') ==="

@@ -3,8 +3,19 @@
 tools_data.py — InvestIQs 인터랙티브 도구(계산기) 데이터 갱신 + 페이지 양산.
 
 기능:
-  1. refresh  : yfinance로 티커 yield/expense/수익률 + 환율 fetch → web/data/tools/{tickers,fx}.json 갱신 (data_as_of 스탬프)
-  2. generate : tickers.json + 언어별 에디토리얼 템플릿 → web/content/{lang}/tools/dividend-calculator/{ticker}.md 양산
+  1. refresh-fx     : ECB 공표 환율(Frankfurter) → fx.json. 자동화 대상.
+  2. update-tickers : 발행사 공식 수치를 대화형으로 입력 → tickers.json. 월 1회.
+  3. check          : data_as_of 신선도 확인. 오래되면 종료코드 1.
+  4. generate       : tickers.json + 언어별 템플릿 → 계산기 페이지 양산
+
+데이터 출처 원칙:
+  - 환율: ECB 공표 참조환율. 공공 데이터라 출처 표시로 재배포 가능.
+  - ETF 배당률·보수·수익률: 각 발행사 공식 자료. 상품 정보라 거래소 시세와
+    라이선스 사슬이 다르다.
+  - 증권사 오픈API(토스·한국투자 등)는 쓰지 않는다. 약관이 "본인의 매매
+    목적에 한하며 제3자 제공·배포·상업적 활용 금지"를 명시한다.
+  - yfinance(Yahoo 스크래핑)도 쓰지 않는다. 비공식이라 재배포 금지 소지가
+    있고 예고 없이 깨진다.
 
 AdSense 안전 원칙:
   - 실시간 시세 X. 주기 시드를 에디토리얼+계산기로 감쌈.
@@ -12,9 +23,10 @@ AdSense 안전 원칙:
   - 모든 페이지 data_as_of + 정보제공 고지.
 
 사용:
-  venv/bin/python3 -m auto_publisher.tools_data refresh
+  venv/bin/python3 -m auto_publisher.tools_data refresh-fx
+  venv/bin/python3 -m auto_publisher.tools_data update-tickers
+  venv/bin/python3 -m auto_publisher.tools_data check
   venv/bin/python3 -m auto_publisher.tools_data generate
-  venv/bin/python3 -m auto_publisher.tools_data all
 """
 import json
 import sys
@@ -288,44 +300,188 @@ disclaimer: true
     print(f"generated {count} dividend-calculator pages ({len(LANGS)} langs x {len(GEN_TICKERS)} tickers)")
 
 
-def refresh():
-    """yfinance로 시드 갱신. 네트워크 필요."""
-    import yfinance as yf
+def _atomic_write_json(path, obj):
+    """같은 디렉토리에 임시 파일로 쓴 뒤 교체한다. 도중에 죽어도 반쪽짜리
+    JSON 이 남지 않는다 — 사이트가 그걸 읽으면 계산기가 통째로 죽는다."""
+    import os
+    import tempfile
+    path = Path(path)
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+# 값이 이 범위를 벗어나면 소스가 이상한 것이다. 조용히 받아쓰면 화면에
+# 말도 안 되는 숫자가 뜬다 — 기존 값을 유지하고 경고한다.
+SANITY = {
+    "yield_pct": (0.0, 25.0),
+    "expense_ratio_pct": (0.0, 3.0),
+    "return_1y_pct": (-95.0, 300.0),
+    "return_5y_total_pct": (-95.0, 2000.0),
+}
+
+# ECB(Frankfurter) 가 고시하는 통화만 쓴다. VND 는 ECB 대상이 아니라 뺐고,
+# vi/id 는 은퇴 언어라 수요도 없다.
+FX_CURRENCIES = ["KRW", "JPY", "IDR"]
+FX_ENDPOINT = "https://api.frankfurter.dev/v1/latest"
+
+
+def _sane(field, value):
+    lo, hi = SANITY.get(field, (float("-inf"), float("inf")))
+    return lo <= value <= hi
+
+
+def refresh_fx():
+    """환율만 갱신. 소스는 ECB 공표 참조환율(Frankfurter).
+
+    Yahoo(yfinance)를 쓰지 않는 이유: 비공식 스크래핑이라 ToS 상 재배포
+    금지 소지가 있고 예고 없이 깨진다. ECB 환율은 공공 데이터라 출처를
+    밝히면 재배포에 문제가 없다.
+
+    반환: True(갱신됨) / False(실패 — 기존 값 유지)
+    """
     import datetime
-    today = datetime.date.today().isoformat()
-    tickers = _load_tickers()
-    for tk, meta in tickers["tickers"].items():
+    import urllib.request
+
+    path = DATA_DIR / "fx.json"
+    fx = json.loads(path.read_text(encoding="utf-8"))
+    url = f"{FX_ENDPOINT}?base=USD&symbols={','.join(FX_CURRENCIES)}"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "InvestIQs/1.0"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            payload = json.loads(r.read().decode("utf-8"))
+    except Exception as e:
+        print(f"  fx: 갱신 실패 — 기존 값 유지 ({str(e)[:80]})")
+        return False
+
+    rates = payload.get("rates") or {}
+    got = {}
+    for cur in FX_CURRENCIES:
+        v = rates.get(cur)
+        # 환율이 0 이하거나 없으면 그 통화만 건너뛴다. 0 을 쓰면 모든 금액이 0 이 된다.
+        if isinstance(v, (int, float)) and v > 0:
+            got[cur] = round(float(v), 4)
+        else:
+            print(f"  fx {cur}: 값 없음 — 기존 값 유지")
+
+    if not got:
+        print("  fx: 받은 값이 하나도 없다 — 갱신하지 않는다")
+        return False
+
+    fx["rates"] = {"USD": 1}
+    fx["rates"].update(got)
+    fx["data_as_of"] = payload.get("date") or datetime.date.today().isoformat()
+    fx["source"] = "European Central Bank reference rates (via Frankfurter API)"
+    fx["source_url"] = "https://www.ecb.europa.eu/stats/eurofxref/"
+    _atomic_write_json(path, fx)
+    print(f"  fx: {got} (기준일 {fx['data_as_of']})")
+    return True
+
+
+# 발행사 공식 페이지. 배당률·보수는 여기가 1차 출처다.
+# 자동 수집하지 않는 이유: 전부 JS 렌더링 SPA 라 HTML 에 숫자가 없고,
+# Schwab 은 봇 자체를 차단한다. headless 브라우저로 긁는 것은 유지보수
+# 부담이 크고 차단을 우회하는 성격이라 하지 않는다. 월 1회 7개 값이라
+# 사람이 넣는 편이 싸고 안전하다.
+ISSUER_URLS = {
+    "SCHD": "https://www.schwabassetmanagement.com/products/schd",
+    "JEPI": "https://am.jpmorgan.com/us/en/asset-management/adv/products/jpmorgan-equity-premium-income-etf-etf-shares-46641q332",
+    "JEPQ": "https://am.jpmorgan.com/us/en/asset-management/adv/products/jpmorgan-nasdaq-equity-premium-income-etf-etf-shares-46641q696",
+    "VYM": "https://investor.vanguard.com/investment-products/etfs/profile/vym",
+    "VOO": "https://investor.vanguard.com/investment-products/etfs/profile/voo",
+    "QYLD": "https://www.globalxetfs.com/funds/qyld/",
+    "SPY": "https://www.ssga.com/us/en/intermediary/etfs/spdr-sp-500-etf-trust-spy",
+}
+
+
+def update_tickers(fields=("yield_pct",)):
+    """발행사 공식 수치를 대화형으로 받아 갱신한다.
+
+    비워 두고 엔터를 치면 그 값은 건드리지 않는다. 범위를 벗어난 값은
+    거부한다. 하나라도 바뀐 경우에만 data_as_of 를 갱신한다 — 아무것도
+    안 바뀌었는데 날짜만 새로 찍으면 최신 데이터인 척하게 된다.
+    """
+    import datetime
+
+    data = _load_tickers()
+    changed = []
+    print("발행사 공식 페이지에서 값을 확인해 입력하세요. 엔터 = 유지.\n")
+    for tk, meta in data["tickers"].items():
+        url = ISSUER_URLS.get(tk)
+        print(f"[{tk}] {meta.get('name', '')}")
+        if url:
+            print(f"  출처: {url}")
+        for field in fields:
+            cur = meta.get(field)
+            try:
+                raw = input(f"  {field} (현재 {cur}): ").strip()
+            except EOFError:
+                raw = ""
+            if not raw:
+                continue
+            try:
+                val = float(raw)
+            except ValueError:
+                print(f"    숫자가 아니다 — 건너뛴다: {raw!r}")
+                continue
+            if not _sane(field, val):
+                lo, hi = SANITY[field]
+                print(f"    범위({lo}~{hi})를 벗어난다 — 건너뛴다: {val}")
+                continue
+            if cur != val:
+                meta[field] = val
+                changed.append(f"{tk}.{field} {cur} → {val}")
+        print()
+
+    if not changed:
+        print("바뀐 값이 없다. data_as_of 를 건드리지 않는다.")
+        return False
+
+    data["data_as_of"] = datetime.date.today().isoformat()
+    data["source"] = "각 ETF 발행사 공식 자료 (아래 source_urls 참조)"
+    data["source_urls"] = ISSUER_URLS
+    _atomic_write_json(DATA_DIR / "tickers.json", data)
+    print("갱신:")
+    for c in changed:
+        print("  " + c)
+    print(f"data_as_of={data['data_as_of']}")
+    return True
+
+
+def check_freshness(max_age_days=45):
+    """데이터가 오래됐는지 확인한다. 오래됐으면 0 이 아닌 코드로 종료해
+    cron 이 알림을 띄울 수 있게 한다."""
+    import datetime
+
+    today = datetime.date.today()
+    stale = []
+    for name in ("tickers.json", "fx.json"):
         try:
-            info = yf.Ticker(tk).info
-            y = info.get("dividendYield")
-            er = info.get("annualReportExpenseRatio") or info.get("netExpenseRatio")
-            px = info.get("regularMarketPrice") or info.get("previousClose")
-            if y is not None:
-                meta["yield_pct"] = round(float(y), 4)
-            if er is not None:
-                meta["expense_ratio_pct"] = round(float(er), 4)
-            if px is not None:
-                meta["price_usd"] = round(float(px), 2)
-            print(f"  {tk}: yield={meta.get('yield_pct')} px={meta.get('price_usd')}")
+            d = json.loads((DATA_DIR / name).read_text(encoding="utf-8"))
+            asof = datetime.date.fromisoformat(d.get("data_as_of", "1970-01-01"))
         except Exception as e:
-            print(f"  {tk}: refresh failed: {str(e)[:80]}")
-    tickers["data_as_of"] = today
-    (DATA_DIR / "tickers.json").write_text(
-        json.dumps(tickers, ensure_ascii=False, indent=2), encoding="utf-8")
-    # FX
-    fx = json.loads((DATA_DIR / "fx.json").read_text(encoding="utf-8"))
-    pairs = {"KRW": "KRW=X", "JPY": "JPY=X", "VND": "VND=X", "IDR": "IDR=X"}
-    for cur, sym in pairs.items():
-        try:
-            h = yf.Ticker(sym).history(period="5d")["Close"].dropna()
-            if len(h):
-                fx["rates"][cur] = round(float(h.iloc[-1]), 4)
-        except Exception as e:
-            print(f"  fx {cur}: {str(e)[:60]}")
-    fx["data_as_of"] = today
-    (DATA_DIR / "fx.json").write_text(
-        json.dumps(fx, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"refreshed seed data, data_as_of={today}")
+            stale.append(f"{name}: 읽기 실패 ({str(e)[:60]})")
+            continue
+        age = (today - asof).days
+        mark = "STALE" if age > max_age_days else "ok"
+        print(f"  {name}: {asof} ({age}일 전) {mark}")
+        if age > max_age_days:
+            stale.append(f"{name} {age}일 경과")
+    if stale:
+        print("오래된 데이터: " + ", ".join(stale))
+        return False
+    return True
 
 
 COMPARE_PAIRS = [
@@ -594,14 +750,18 @@ disclaimer: true
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "generate"
-    if cmd == "refresh":
-        refresh()
+    if cmd == "refresh-fx":
+        sys.exit(0 if refresh_fx() else 1)
+    elif cmd == "update-tickers":
+        update_tickers()
+    elif cmd == "check":
+        sys.exit(0 if check_freshness() else 1)
     elif cmd == "generate":
         generate()
     elif cmd == "generate-compare":
         generate_compare()
     elif cmd == "all":
-        refresh()
+        refresh_fx()
         generate()
     else:
         print(__doc__)
