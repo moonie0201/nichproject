@@ -4,7 +4,7 @@
 
 ### 자동 발행 파이프라인
 - `auto_publisher/main.py` — 메인 진입점 (run, make-video, translate 등)
-- `auto_publisher/content_generator.py` — LLM 콘텐츠 생성 (Gemini CLI 우선, Claude/Codex/Ollama 폴백)
+- `auto_publisher/content_generator.py` — LLM 콘텐츠 생성 (agy 우선, Claude/Ollama 폴백)
 - `auto_publisher/video_composer.py` — ffmpeg 영상 합성 (NVENC GPU)
 - `auto_publisher/video_uploader.py` — YouTube + TikTok + Instagram Reels 업로드
 - `auto_publisher/topic_manager.py` — 토픽 큐 (auto_refill로 큐 고갈 시 자동 생성)
@@ -21,8 +21,10 @@
 
 ## 환경변수 (`.env`)
 - `OPENROUTER_API_KEY` — OpenRouter (영상 LLM 폴백 + market post)
-- `GEMINI_CLI_MODEL=gemini-2.5-flash` — 콘텐츠 LLM 우선
-- `LLM_PRIMARY_BACKEND=gemini`
+- `LLM_PRIMARY_BACKEND=agy` — 콘텐츠 LLM 우선 (gemini CLI 는 2026-09-01 제외)
+- `AGY_MODEL=gemini-3.7-flash-low` — agy 모델 고정. `low` 는 추론 강도 최소 →
+  토큰 소비 최소(구독 한도 보호). 지정하지 않으면 agy 기본값이 쓰이는데
+  무엇인지 기록에 남지 않는다. 선택지는 `agy models` 로 확인.
 - `TIKTOK_CLIENT_KEY/SECRET/ENABLED=true` — TikTok 자동화
 - `META_ACCESS_TOKEN/IG_USER_ID` — Instagram Reels (Meta 24h 대기)
 - `FFMPEG_VIDEO_CODEC=h264_nvenc` — GPU 인코딩
@@ -89,7 +91,7 @@ venv/bin/python3 -m auto_publisher.paperclip_audit alert
 
 ### 영상 합성이 느릴 때
 1. **GPU 사용 확인**: `nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader`
-2. **Gemini CLI 모델 확인**: `grep GEMINI_CLI_MODEL .env` (gemini-2.5-flash 권장)
+2. **agy 모델 확인**: `grep AGY_MODEL .env` (gemini-3.7-flash-low 권장 — 토큰 최소)
 3. **SKIP_LONG_VIDEO 활성화**: `.env`에 `SKIP_LONG_VIDEO=true` (쇼츠만 만듦)
 4. **stuck 프로세스 정리**: `pkill -f "auto_publisher.main make-video"`
 
@@ -165,6 +167,15 @@ curl http://localhost:8765/url-to-content-status?job_id=<job_id>
 - token 수, 비용 (USD) 기록
 - 모델별 cost_events 누적
 - 일일/월간 집계 및 alert 발송
+
+### 비용 추적의 전제 (2026-09-02)
+agy 는 구독 정액제라 호출당 과금이 없다. 그래서 `cost_usd` 는 0 으로 기록되고
+그게 정상이다. 정액제에서 실제로 감시해야 할 것은 USD 가 아니라 **토큰 사용량**
+(구독 한도)이다. `token_estimator.UNMETERED_MODELS` 가 정액제 모델을 명시하며,
+"정액제라서 0" 과 "가격을 몰라서 0" 을 구분한다. 후자를 방치했다가 비용 알림이
+통째로 죽어 있었다 — 백엔드 이름 "agy" 가 모델명 자리에 기록돼 가격표를 못 찾았다.
+
+메터링되는 백엔드(claude 등)로 바꾸면 그때부터 아래 alert 가 의미를 갖는다.
 
 ### 일일 비용 alert
 ```bash

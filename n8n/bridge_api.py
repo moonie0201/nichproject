@@ -958,15 +958,11 @@ def _run_url_to_content_job(
             )
             # 비용 추정 (post-hoc)
             try:
-                from auto_publisher.token_estimator import estimate_call
-                import os as _os
-                primary = _os.getenv("LLM_PRIMARY_BACKEND", "gemini")
-                if primary == "gemini":
-                    model = _os.getenv("GEMINI_CLI_MODEL", "gemini-3.1-pro-preview")
-                elif primary == "claude":
-                    model = _os.getenv("CLAUDE_CLI_MODEL", "claude-haiku-4-5")
-                else:
-                    model = primary
+                from auto_publisher.token_estimator import estimate_call, resolve_active_model
+                # 백엔드 이름("agy")을 모델명 자리에 넣던 버그를 고쳤다. 그러면
+                # 가격표를 못 찾아 비용이 늘 $0 이 되고, Paperclip 일일 비용
+                # 알림이 영원히 울리지 않는다. (2026-09-02)
+                model = resolve_active_model()
                 full_response = post.get("content_html", "") + post.get("meta_description", "")
                 rough_prompt_estimate = content["text"][:3000] + content["title"]
                 breakdown = estimate_call(rough_prompt_estimate, full_response, model)

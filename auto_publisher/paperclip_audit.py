@@ -150,11 +150,23 @@ def create_url_content_issue(
     return create_audit_issue("url-to-content", summary, lang=lang, source=source)
 
 
+def _active_model() -> str:
+    """설정에서 실제 모델명을 읽는다. import 실패해도 기록은 계속돼야 한다."""
+    try:
+        from auto_publisher.token_estimator import resolve_active_model
+        return resolve_active_model()
+    except Exception:
+        return "unknown"
+
+
 def record_cost_event(
     issue_id: str,
     agent_id: str = "bridge-api",
     provider: str = "openrouter",
-    model: str = "gemini-2.5-flash",
+    # 기본값을 특정 모델로 박아 두면, 호출자가 모델을 안 넘겼을 때 쓰지도 않는
+    # 모델로 비용이 기록된다. gemini CLI 백엔드는 2026-09-01 에 제외했다.
+    # 인자가 없으면 현재 설정에서 실제 모델을 읽는다. (2026-09-02)
+    model: str = "",
     input_tokens: int = 0,
     output_tokens: int = 0,
     cost_usd: float = 0.0,
@@ -186,7 +198,7 @@ def record_cost_event(
             "issueId": issue_id,
             "provider": provider,
             "biller": provider,
-            "model": model,
+            "model": model or _active_model(),
             "inputTokens": input_tokens,
             "outputTokens": output_tokens,
             "costCents": cost_cents,

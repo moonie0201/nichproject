@@ -188,3 +188,80 @@ class TestEstimateCall:
         result = estimate_call("prompt", "response", "unknown-model")
         assert result["provider"] == "unknown"
         assert result["cost_usd"] == 0.0
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 실제 쓰는 모델이 비용 추적에 잡히는가
+#
+# bridge_api 가 백엔드 이름을 그대로 모델명으로 넘겨서 Paperclip 에
+# model="agy" 가 기록되고 있었다. 가격표에 없는 이름이라 비용이 늘 $0 이 되고,
+# PAPERCLIP_DAILY_COST_LIMIT_USD 알림은 영원히 울리지 않는다.
+# .env 의 claude-haiku-4-5-20251001 도 날짜 접미사 때문에 매칭에 실패했다.
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestActiveModelResolution:
+    """설정에서 '실제로 호출되는 모델명'을 뽑아낸다."""
+
+    def test_agy_uses_agy_model_env(self, monkeypatch):
+        from auto_publisher.token_estimator import resolve_active_model
+        monkeypatch.setenv("LLM_PRIMARY_BACKEND", "agy")
+        monkeypatch.setenv("AGY_MODEL", "gemini-3.7-flash-low")
+        assert resolve_active_model() == "gemini-3.7-flash-low"
+
+    def test_agy_without_model_env_is_not_the_backend_name(self, monkeypatch):
+        """AGY_MODEL 이 비어도 'agy' 를 모델명이라고 기록하면 안 된다."""
+        from auto_publisher.token_estimator import resolve_active_model
+        monkeypatch.setenv("LLM_PRIMARY_BACKEND", "agy")
+        monkeypatch.delenv("AGY_MODEL", raising=False)
+        assert resolve_active_model() != "agy"
+
+    def test_claude_uses_cli_model_env(self, monkeypatch):
+        from auto_publisher.token_estimator import resolve_active_model
+        monkeypatch.setenv("LLM_PRIMARY_BACKEND", "claude")
+        monkeypatch.setenv("CLAUDE_CLI_MODEL", "claude-haiku-4-5-20251001")
+        assert resolve_active_model() == "claude-haiku-4-5-20251001"
+
+    def test_unset_backend_does_not_default_to_removed_gemini(self, monkeypatch):
+        """gemini CLI 백엔드는 2026-09-01 에 제외했다. 기본값이 그걸 가리키면
+        아무도 안 쓰는 모델로 비용이 기록된다."""
+        from auto_publisher.token_estimator import resolve_active_model
+        monkeypatch.delenv("LLM_PRIMARY_BACKEND", raising=False)
+        monkeypatch.delenv("AGY_MODEL", raising=False)
+        assert "gemini-2.5" not in resolve_active_model()
+
+
+class TestModelNameNormalization:
+    """날짜·추론강도 접미사가 붙어도 가격표를 찾아야 한다."""
+
+    def test_date_suffix_matches_base_price(self):
+        from auto_publisher.token_estimator import estimate_cost
+        pinned = estimate_cost("claude-haiku-4-5-20251001", 1_000_000, 1_000_000)
+        base = estimate_cost("claude-haiku-4-5", 1_000_000, 1_000_000)
+        assert pinned == base > 0, "날짜 고정 이름도 같은 모델이다"
+
+    def test_unknown_model_still_zero(self):
+        """모르는 모델을 마음대로 추정해 값을 지어내면 안 된다."""
+        from auto_publisher.token_estimator import estimate_cost
+        assert estimate_cost("완전히-모르는-모델", 1000, 1000) == 0.0
+
+
+class TestConfiguredModelsAreAccounted:
+    """설정된 모델이 비용 집계에서 조용히 사라지지 않는다."""
+
+    def test_active_model_is_priced_or_declared_unmetered(self, monkeypatch):
+        from auto_publisher.token_estimator import (
+            resolve_active_model, estimate_cost, is_unmetered,
+        )
+        monkeypatch.setenv("LLM_PRIMARY_BACKEND", "agy")
+        monkeypatch.setenv("AGY_MODEL", "gemini-3.7-flash-low")
+        model = resolve_active_model()
+        priced = estimate_cost(model, 1_000_000, 1_000_000) > 0
+        assert priced or is_unmetered(model), (
+            f"{model} 이 가격표에도 없고 정액제 선언도 없다 — 비용이 조용히 0 으로 기록된다"
+        )
+
+    def test_unmetered_is_explicit_not_accidental(self):
+        """정액제라서 0 인 것과, 몰라서 0 인 것을 구분해야 한다."""
+        from auto_publisher.token_estimator import is_unmetered
+        assert is_unmetered("gemini-3.7-flash-low") is True
+        assert is_unmetered("완전히-모르는-모델") is False

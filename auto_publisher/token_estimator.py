@@ -6,6 +6,7 @@ since CLI subprocess output doesn't include token counts.
 """
 
 import logging
+import os
 import re
 
 logger = logging.getLogger(__name__)
@@ -59,6 +60,59 @@ def estimate_tokens(text: str) -> int:
     return max(1, total)
 
 
+# agy CLI 는 구독 정액제라 호출당 과금이 아니다. 여기 있는 모델은 비용이
+# 0 으로 잡히는 게 맞다 — 다만 "정액제라서 0" 과 "가격을 몰라서 0" 은 반드시
+# 구분해야 한다. 후자를 방치했다가 Paperclip 비용 알림이 통째로 죽어 있었다.
+# 정액제에서 진짜 감시해야 할 것은 USD 가 아니라 토큰 사용량(한도)이다.
+UNMETERED_MODELS = {
+    "gemini-3.7-flash-high", "gemini-3.7-flash-medium", "gemini-3.7-flash-low",
+    "gemini-3.6-flash-high", "gemini-3.6-flash-medium", "gemini-3.6-flash-low",
+    "gemini-3.1-pro-high", "gemini-3.1-pro-low",
+    "claude-opus-4-6-thinking", "gpt-oss-120b-medium",
+    "ollama",
+}
+
+# LLM_PRIMARY_BACKEND 가 없을 때의 기본. content_generator 와 같은 값을 쓴다.
+_DEFAULT_BACKEND = "agy"
+# AGY_MODEL 을 지정하지 않으면 agy 기본값이 쓰이는데 그게 무엇인지 기록에
+# 남지 않는다. 알 수 없음을 이름으로 드러내 "agy" 같은 백엔드 이름이 모델명
+# 자리에 들어가는 일을 막는다.
+_UNKNOWN_AGY_MODEL = "agy-default-unknown"
+
+
+def is_unmetered(model: str) -> bool:
+    """정액제(구독)로 쓰는 모델인가. 비용 0 이 의도된 것인지 판별한다."""
+    return normalize_model(model) in UNMETERED_MODELS
+
+
+def normalize_model(model: str) -> str:
+    """가격표 조회용 이름으로 정규화한다.
+
+    claude-haiku-4-5-20251001 처럼 날짜로 고정한 이름도 같은 모델이다.
+    이 접미사 때문에 .env 의 실제 설정값이 가격표를 못 찾아 비용이 0 이었다.
+    """
+    m = (model or "").strip()
+    return re.sub(r"-\d{8}$", "", m)
+
+
+def resolve_active_model() -> str:
+    """설정에서 '실제로 호출되는 모델명' 을 돌려준다.
+
+    bridge_api 가 백엔드 이름을 그대로 모델명으로 넘겨 Paperclip 에
+    model="agy" 가 기록되고 있었다. 백엔드와 모델은 다른 층위다.
+    """
+    backend = os.getenv("LLM_PRIMARY_BACKEND", _DEFAULT_BACKEND).strip().lower()
+    if backend == "agy":
+        return os.getenv("AGY_MODEL", "").strip() or _UNKNOWN_AGY_MODEL
+    if backend == "claude":
+        return os.getenv("CLAUDE_CLI_MODEL", "").strip() or "claude-haiku-4-5"
+    if backend == "gemini":
+        return os.getenv("GEMINI_CLI_MODEL", "").strip() or "gemini-2.5-flash"
+    if backend == "ollama":
+        return os.getenv("OLLAMA_MODEL", "").strip() or "ollama"
+    return backend
+
+
 def estimate_cost(model: str, input_tokens: int, output_tokens: int) -> float:
     """
     Calculate cost in USD for LLM call.
@@ -71,11 +125,15 @@ def estimate_cost(model: str, input_tokens: int, output_tokens: int) -> float:
     Returns:
         Cost in USD. Returns 0.0 for unknown models.
     """
-    if model not in MODEL_PRICING:
+    key = normalize_model(model)
+    if key not in MODEL_PRICING:
+        if is_unmetered(key):
+            # 정액제 — 호출당 과금이 없다. 경고할 일이 아니다.
+            return 0.0
         logger.warning(f"Unknown model: {model}. Returning cost 0.0")
         return 0.0
 
-    pricing = MODEL_PRICING[model]
+    pricing = MODEL_PRICING[key]
 
     # Convert to millions for pricing calculation
     input_cost = (input_tokens / 1_000_000) * pricing["input"]
