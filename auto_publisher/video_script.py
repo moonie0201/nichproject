@@ -1034,6 +1034,52 @@ def _count_exact_points_used(script: dict) -> int:
     return used
 
 
+# 위반 등급. 예전에는 모든 verify_issue 를 일률적으로 10점씩 깎고 최대 40점에서
+# 멈췄다. 문장이 63자인 것과 금융 권유 표현을 쓴 것이 같은 무게였고, 4건이면
+# 이미 상한이라 그 뒤로는 아무리 나빠져도 점수가 같았다. 반대로 문장 길이만
+# 5건 어겨도 60점이 상한이라 사실 오류가 없는 대본이 목표 90점에 닿지 못했다.
+# 실측(2026-09-03) 롱폼이 정확히 그 경우였다 — 개선해도 안 움직이는 지표는
+# 나침반이 못 된다. (2026-09-04)
+#
+# 등급 판정은 문자열 매칭이라 규칙 문구를 바꾸면 여기도 함께 고쳐야 한다.
+# 분류에 없는 위반은 medium 으로 떨어뜨린다 — 새 규칙이 조용히 0점 감점이
+# 되는 것보다 낫다.
+_ISSUE_SEVERITY: list[tuple[tuple[str, ...], str]] = [
+    # 규제·사실 — 이게 있으면 발행하면 안 된다
+    (("금융 권유",), "critical"),
+    # 신뢰를 깎는 문제
+    (("1인칭 표현", "레거시 페르소나", "리스크 파트 부족", "핵심 숫자 부족",
+      "너무 짧음", "너무 김"), "major"),
+    # 읽기 흐름
+    (("교과서 문체", "CTA 약함", "시청 유인 문구 부족"), "medium"),
+    # 자동 교정이 가능한 것들 — 크게 벌하지 않는다
+    (("문장 과장", "마크다운 누출", "타임스탬프 불일치"), "minor"),
+]
+
+_SEVERITY_PENALTY = {"critical": 25, "major": 8, "medium": 4, "minor": 1}
+
+# 카테고리별 상한. 한 종류가 점수를 독식하지 못하게 막는다.
+_SEVERITY_CAP = {"critical": 60, "major": 30, "medium": 12, "minor": 8}
+
+
+def classify_issue(issue: str) -> str:
+    """검증 이슈 문구를 등급으로 분류한다."""
+    text = issue or ""
+    for keys, sev in _ISSUE_SEVERITY:
+        if any(k in text for k in keys):
+            return sev
+    return "medium"
+
+
+def _severity_penalty(issues: list[str]) -> int:
+    """등급별로 감점하되 카테고리 상한을 적용한다."""
+    per: dict[str, int] = {}
+    for issue in issues:
+        sev = classify_issue(issue)
+        per[sev] = per.get(sev, 0) + _SEVERITY_PENALTY[sev]
+    return sum(min(v, _SEVERITY_CAP[k]) for k, v in per.items())
+
+
 def _score_rules(script: dict, verify_issues: list[str]) -> tuple[int, list[str]]:
     issues = list(verify_issues)
     chapters = script.get("chapters", [])
@@ -1057,7 +1103,7 @@ def _score_rules(script: dict, verify_issues: list[str]) -> tuple[int, list[str]
         issues.append("직접 숫자 언급 부족")
 
     score = 100
-    score -= min(len(verify_issues) * 10, 40)
+    score -= _severity_penalty(verify_issues)
     score -= max(required_exact - used_exact, 0) * 8
     if any("문장 수" in issue for issue in issues):
         score -= 5
@@ -1418,12 +1464,20 @@ def _verify_video_script(script: dict, lang: str = "ko") -> tuple[bool, list[str
             issues.append(f"본문 마크다운 누출: {pat}")
 
     # 문장 길이 리듬 체크
+    # 챕터마다 break 로 빠져나가 챕터당 1건만 보고했다. 실측(2026-09-03)에서
+    # 실제 60자 초과가 17개인데 5건으로 집계됐다. 감점이 상한 40점에 걸려 있던
+    # 때는 차이가 안 보였지만, 등급제로 바꾸면 건수가 점수에 직접 반영되므로
+    # 전부 세야 한다. 다만 목록이 끝없이 늘면 재작성 프롬프트가 비대해지므로
+    # 보고 건수만 제한한다 — 점수 계산에는 실제 건수가 들어간다. (2026-09-04)
     max_sent = int(os.getenv("MAX_SENTENCE_CHARS", "60"))
+    _MAX_REPORTED = 12
+    _long_hits = 0
     for ch in chapters:
         for sent in re.split(r"[.!?。]\s*", ch.get("text", "")):
             if len(sent.strip()) > max_sent:
-                issues.append(f"문장 과장({len(sent.strip())}자): {sent.strip()[:30]}…")
-                break
+                _long_hits += 1
+                if _long_hits <= _MAX_REPORTED:
+                    issues.append(f"문장 과장({len(sent.strip())}자): {sent.strip()[:30]}…")
 
     ok = len(issues) == 0
     return ok, issues
