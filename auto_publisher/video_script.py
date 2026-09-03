@@ -439,6 +439,113 @@ def _build_fallback_visual_plan(
     return cards
 
 
+# 소수점(3.25%)이나 약어의 마침표에서 문장을 끊으면 안 된다. 금융 글에는
+# 소수가 흔하다. 종결부호 뒤에 공백이 오고, 그 앞이 숫자가 아닐 때만 끊는다.
+_SENT_SPLIT_RE = re.compile(r"(?<=[.!?。])(?<!\d\.)\s+")
+
+
+def split_sentences_ko(text: str) -> list[str]:
+    """한국어 문장 분리. 종결부호를 남긴다."""
+    t = (text or "").strip()
+    if not t:
+        return []
+    return [x.strip() for x in _SENT_SPLIT_RE.split(t) if x.strip()]
+
+
+_REPAIR_PROMPT = """다음 문장들이 낭독하기에 너무 깁니다. 각각을 2~3개의 짧은 문장으로 나누세요.
+
+규칙:
+- 각 문장은 45자 이하로 만든다.
+- 숫자, 고유명사, 조건, 인과관계를 하나도 빼지 않는다.
+- 없던 사실을 만들지 않는다.
+- 1인칭(제가/저는/내가)을 쓰지 않는다.
+- 문어체가 아니라 말하는 문장으로 쓴다.
+
+원문 문장 목록:
+{sentences}
+
+각 원문에 대응하는 결과를 순서대로, 원문 개수와 같은 길이의 배열로 출력하세요.
+JSON만 출력:
+{{"repaired": [["첫 원문의 새 문장1", "새 문장2"], ["둘째 원문의 새 문장1", "새 문장2"]]}}"""
+
+
+_NUM_RE = re.compile(r"\d[\d,.]*")
+
+
+def _numbers_in(text: str) -> set:
+    return set(_NUM_RE.findall(text or ""))
+
+
+def repair_long_sentences(
+    chapters: list[dict],
+    lang: str = "ko",
+    max_chars: int | None = None,
+    llm=None,
+) -> list[dict]:
+    """길이 제한을 넘는 문장만 골라 재작성한다.
+
+    프롬프트에 "60자 이내" 를 다섯 곳에 써도 지켜지지 않았다 — 실측
+    (2026-09-03) 롱폼 대본의 문장 30%(17/56)가 60자를 넘었다. 정량 제약은
+    모델에게 요구하는 것보다 파이프라인이 강제하는 편이 안정적이다.
+
+    기계적으로 자르지 않는 이유: 한국어는 조사·어미가 붙어 있어 글자 수로
+    끊으면 의미가 깨진다. 대신 문제 문장만 LLM 에 보내 다시 쓰게 한다.
+    대본 전체를 재생성하면 멀쩡한 문장까지 바뀌고 호출이 몇 배가 된다.
+
+    교정본이 이상하면 원문을 유지한다 — 조용히 망가뜨리는 것이 긴 문장보다
+    나쁘다. 특히 숫자가 사라지면 사실이 날아간 것이라 반드시 거부한다.
+    (2026-09-04)
+    """
+    limit = max_chars or int(os.getenv("MAX_SENTENCE_CHARS", "60"))
+    if llm is None:
+        llm = _video_llm_json
+
+    out = []
+    for ch in chapters:
+        sents = split_sentences_ko(ch.get("text", ""))
+        longs = [x for x in sents if len(x) > limit]
+        if not longs:
+            out.append(ch)
+            continue
+
+        # 챕터의 긴 문장을 한 번에 보낸다. 문장마다 호출하면 롱폼 1편에 LLM
+        # 40회가 나갔다(실측 2026-09-04, 562초). 챕터 단위면 7회면 된다.
+        listed = "\n".join(f"- {x}" for x in longs)
+        try:
+            res = llm(_REPAIR_PROMPT.format(sentences=listed), context="sentence_repair")
+            groups = (res or {}).get("repaired") or []
+        except Exception as e:
+            logger.warning("문장 교정 실패 — 원문 유지: %s", str(e)[:100])
+            out.append(ch)
+            continue
+
+        # 원문 하나당 교정본 묶음 하나. 개수가 안 맞으면 통째로 버린다 —
+        # 짝이 어긋난 채 갖다 붙이면 엉뚱한 문장이 자리를 차지한다.
+        fixed: dict[str, list[str]] = {}
+        if len(groups) == len(longs):
+            for src, grp in zip(longs, groups):
+                cand = [x.strip() for x in (grp if isinstance(grp, list) else [grp])
+                        if isinstance(x, str) and x.strip()]
+                joined = " ".join(cand)
+                if (cand
+                        and all(len(x) <= limit for x in cand)
+                        and _numbers_in(src) <= _numbers_in(joined)):
+                    fixed[src] = cand
+                else:
+                    logger.info("문장 교정 거부(길이 초과 또는 숫자 누락) — 원문 유지")
+        else:
+            logger.warning("문장 교정 응답 개수 불일치(%s vs %s) — 원문 유지",
+                           len(groups), len(longs))
+
+        repaired: list[str] = []
+        for sent in sents:
+            repaired.extend(fixed.get(sent, [sent]))
+        c = dict(ch)
+        c["text"] = " ".join(repaired)
+        out.append(c)
+    return out
+
+
 def retime_chapters(chapters: list[dict], lang: str = "ko") -> list[dict]:
     """챕터 start_sec 을 실제 낭독 시간 누적으로 다시 계산한다.
 
@@ -510,6 +617,10 @@ def _postprocess_long_script(
         (600, "정리와 CTA"),
     ]
     result["chapters"] = _normalize_chapters(result.get("chapters", []), defaults)
+    # 긴 문장을 먼저 쪼갠다. 프롬프트로는 지켜지지 않아(실측: 문장 30%가 60자
+    # 초과) 파이프라인이 강제한다. 텍스트가 바뀌므로 낭독 시간 계산보다 앞선다.
+    if os.getenv("SENTENCE_REPAIR", "1") == "1":
+        result["chapters"] = repair_long_sentences(result["chapters"], lang)
     # 실제 낭독 시간으로 챕터 시각을 확정한다. LLM 의 start_sec 은 균등 분할
     # 추정이라 설명란 챕터 링크가 어긋난다(실측: 표기 600s → 실제 298s).
     result["chapters"] = retime_chapters(result["chapters"], lang)
