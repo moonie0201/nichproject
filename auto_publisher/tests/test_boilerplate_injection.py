@@ -127,3 +127,68 @@ def test_real_first_person_still_caught_in_video(text):
     }
     _ok, issues = _verify_video_script(script, "ko")
     assert [i for i in issues if "1인칭" in i], f"놓침: {text}"
+
+
+# ── 주제어는 짧아야 한다 ─────────────────────────────────────
+#
+# 2026-09-04 1차 수정에서 고정 문자열 대신 topic 을 넣었더니, topic 이 블로그
+# 원제목 전체라 긴 문장이 세 곳에 그대로 박혔다.
+#
+#   "ISA 만기 60일 놓쳤을 때 확인할 4가지, 끝까지 보면…"
+#   "다만 ISA 만기 60일 놓쳤을 때 확인할 4가지에서 전제가 달라지면…"
+#   "ISA 만기 60일 놓쳤을 때 확인할 4가지의 전체 계산과 근거는…"
+#
+# 비평 LLM 이 "Reference Title 이 기계식 템플릿 문구로 부자연스럽게 삽입됨"
+# 이라고 지적했다. 고정 문구를 없앴더니 이번엔 제목이 그 자리를 차지했다.
+
+from auto_publisher.video_script import topic_keyword
+
+
+@pytest.mark.parametrize("title,expect_max", [
+    ("ISA 만기 60일 놓쳤을 때 확인할 4가지 체크리스트", 12),
+    ("해외 ETF 양도소득세 250만원 공제를 제대로 쓰는 법", 12),
+    ("적립식 투자에서 총수익률을 원금에 곱하면 안 되는 이유", 12),
+])
+def test_topic_keyword_is_short(title, expect_max):
+    kw = topic_keyword(title)
+    assert 0 < len(kw) <= expect_max, f"{title} → {kw} ({len(kw)}자)"
+
+
+def test_topic_keyword_keeps_core_subject():
+    """짧게 줄이되 무엇에 관한 글인지는 남아야 한다."""
+    assert "ISA" in topic_keyword("ISA 만기 60일 놓쳤을 때 확인할 4가지 체크리스트")
+    assert "ETF" in topic_keyword("해외 ETF 양도소득세 250만원 공제를 제대로 쓰는 법")
+
+
+def test_topic_keyword_drops_question_and_suffix():
+    """물음표·부제(콜론 뒤)는 버린다."""
+    kw = topic_keyword("ISA 만기 60일 놓쳤다면? 세액공제 300만원 살리는 4단계 전략")
+    assert "?" not in kw and "살리는" not in kw
+
+
+def test_topic_keyword_handles_empty():
+    assert topic_keyword("") 
+    assert topic_keyword(None)
+
+
+def test_injected_beats_do_not_repeat_full_title():
+    """세 자리에 같은 긴 문장이 반복되면 안 된다."""
+    long_title = "ISA 만기 60일 놓쳤을 때 확인할 4가지 체크리스트"
+    chs = _chs("훅입니다.", "본문입니다.", "마무리입니다.")
+    out = ensure_narrative_beats(chs, topic=long_title, lang="ko")
+    joined = " ".join(c["text"] for c in out)
+    assert joined.count(long_title) == 0, "원제목 전체가 들어가면 안 된다"
+
+
+def test_topic_keyword_strips_trailing_particle():
+    """어절 단위로 자르면 조사가 딸려 온다. '적립식 투자에서의 전체 계산'처럼
+    조사가 겹치면 문장이 어색해진다."""
+    assert not topic_keyword("적립식 투자에서 총수익률을 원금에 곱하면 안 되는 이유").endswith("에서")
+    assert not topic_keyword("초보 배당 투자자가 놓치는 함정").endswith("가")
+    assert not topic_keyword("연금저축을 먼저 채우는 이유").endswith("을")
+
+
+def test_topic_keyword_does_not_strip_particle_inside_word():
+    """단어 자체가 조사로 끝나는 것처럼 보여도 자르면 안 된다."""
+    # '가'로 끝나지만 국가는 온전한 명사다
+    assert topic_keyword("국가 연금제도") == "국가 연금제도"

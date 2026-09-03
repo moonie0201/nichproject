@@ -292,8 +292,22 @@ def build_video_data_pack(blog_md_path: Path, blog_url: str = "") -> dict:
 
 
 def _replace_for_tts(text: str, replacements: dict[str, str]) -> str:
+    """낭독용 표현 치환. 단어 경계를 지켜 정상 단어를 깨뜨리지 않는다.
+
+    부분문자열로 바꾸면 멀쩡한 문장이 부서진다. 실측(2026-09-04) 롱폼 Hook:
+
+        "혜택은 이대로 완전히 끝나는 것일까요?"
+          → "혜택은 이대로 완전히 끝이 관점은 것일까요?"
+
+    "끝나는" 안의 "나는" 이 "이 관점은" 으로 치환됐다. 비평 LLM 이 "명백한
+    비문" 이라고 지적했다. 같은 유형을 오늘만 세 번째 고친다 —
+    content_verifier, video_script 의 1인칭 검사, 그리고 여기.
+    compliance._phrase_pattern 의 앞쪽 경계 (?<![가-힣]) 를 쓴다.
+    """
+    from auto_publisher.compliance import _phrase_pattern
+    text = text or ""
     for old, new in replacements.items():
-        text = text.replace(old, new)
+        text = _phrase_pattern(old).sub(new, text)
     return re.sub(r"\s+", " ", text).strip()
 
 
@@ -546,6 +560,65 @@ def repair_long_sentences(
     return out
 
 
+# 제목에서 자주 붙는 꼬리말. 주제어로는 필요 없다.
+_TOPIC_TAIL_RE = re.compile(
+    r"(을|를|이|가|은|는)?\s*(확인할|알아야 할|놓치면|제대로|살리는|쓰는|하는)?\s*"
+    r"\d*\s*(가지|단계|방법|법|이유|전략|체크리스트|정리|가이드|총정리)\s*$"
+)
+
+
+def topic_keyword(title: str, max_chars: int = 12) -> str:
+    """제목에서 짧은 주제어를 뽑는다.
+
+    ensure_narrative_beats 가 문구에 주제를 넣는데, 여기에 제목 전체를 주면
+    긴 문장이 세 곳에 그대로 박힌다(실측 2026-09-04).
+
+        "ISA 만기 60일 놓쳤을 때 확인할 4가지, 끝까지 보면…"
+        "다만 ISA 만기 60일 놓쳤을 때 확인할 4가지에서 전제가 달라지면…"
+
+    비평 LLM 이 "Reference Title 이 기계식으로 삽입됨" 이라고 지적했다.
+    고정 문구를 없앴더니 이번엔 제목이 그 자리를 차지한 것이다.
+    앞쪽 명사구만 남겨 짧게 만든다.
+    """
+    t = (title or "").strip()
+    if not t:
+        return "이 주제"
+    # 부제 분리: "본제목? 부제" / "본제목: 부제" / "본제목 — 부제"
+    t = re.split(r"[?:—–]|\s-\s", t)[0].strip()
+    t = _TOPIC_TAIL_RE.sub("", t).strip()
+    if not t:
+        return "이 주제"
+    if len(t) <= max_chars:
+        return t
+    # 어절 단위로 앞에서부터 담는다 — 글자 중간에서 끊지 않는다.
+    words, acc = t.split(), []
+    for w in words:
+        cand = " ".join(acc + [w])
+        if acc and len(cand) > max_chars:
+            break
+        acc.append(w)
+    kw = " ".join(acc) if acc else t[:max_chars]
+    return _strip_trailing_particle(kw)
+
+
+# 뒤에 붙은 조사만 떼어낸다. 어절 단위로 자르면 "적립식 투자에서" 처럼 조사가
+# 딸려 오고, 뒤에 다시 조사를 붙이면 "적립식 투자에서의 전체 계산" 이 된다.
+# 조사를 떼고 남는 부분이 2글자 이상일 때만 자른다 — "국가" 의 "가" 처럼
+# 단어 일부를 조사로 오인해 훼손하는 것을 막는다.
+_PARTICLE_RE = re.compile(r"(에서|에게|으로|에|을|를|은|는|이|가|와|과|의|도)$")
+
+
+def _strip_trailing_particle(text: str) -> str:
+    words = (text or "").split()
+    if not words:
+        return text
+    last = words[-1]
+    stripped = _PARTICLE_RE.sub("", last)
+    if stripped and stripped != last and len(stripped) >= 2:
+        words[-1] = stripped
+    return " ".join(words)
+
+
 def ensure_narrative_beats(chapters: list[dict], topic: str = "", lang: str = "ko") -> list[dict]:
     """훅 유인·반론·CTA 가 없으면 채우되, 문구에 그 대본의 주제를 담는다.
 
@@ -567,7 +640,7 @@ def ensure_narrative_beats(chapters: list[dict], topic: str = "", lang: str = "k
         return chapters
 
     out = [dict(c) for c in chapters]
-    subject = (topic or "").strip() or "이 주제"
+    subject = topic_keyword(topic)
     joined = " ".join(c.get("text", "") for c in out)
 
     # 훅: 끝까지 볼 이유
