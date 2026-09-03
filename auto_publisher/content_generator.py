@@ -2101,7 +2101,12 @@ def generate_short_script(topic: str) -> dict:
 
 
 def _parse_json_response(raw: str, context: str) -> dict:
-    """codex 응답에서 JSON 파싱 (헤더 및 코드블록 제거 포함)"""
+    """LLM 응답에서 JSON 파싱 (헤더 및 코드블록 제거 포함).
+
+    백엔드 공용이다. 예전에 codex 전용이던 시절의 이름이 남아 오류 메시지가
+    "codex 응답을…" 으로 떴는데, codex 는 2026-09-01 에 백엔드에서 빠졌다.
+    agy 가 실패해도 codex 를 탓하는 로그가 나와 추적을 방해했다. (2026-09-03)
+    """
     text = raw.strip()
     text = _strip_thinking_output(text)
 
@@ -2125,7 +2130,7 @@ def _parse_json_response(raw: str, context: str) -> dict:
         except json.JSONDecodeError as e:
             logger.error(f"JSON 파싱 실패 ({context}): {e}\n원본 응답:\n{raw[:500]}")
 
-    raise ValueError(f"codex 응답을 JSON으로 파싱할 수 없습니다 ({context})")
+    raise ValueError(f"LLM 응답을 JSON으로 파싱할 수 없습니다 ({context})")
 
 
 def _strip_thinking_output(text: str) -> str:

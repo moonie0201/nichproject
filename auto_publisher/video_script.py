@@ -439,6 +439,26 @@ def _build_fallback_visual_plan(
     return cards
 
 
+def retime_chapters(chapters: list[dict], lang: str = "ko") -> list[dict]:
+    """챕터 start_sec 을 실제 낭독 시간 누적으로 다시 계산한다.
+
+    LLM 이 주는 start_sec 은 균등 분할 추정값이라 실제와 어긋난다. 실측
+    (2026-09-03)에서 600s 로 표기된 챕터가 실제로는 298s 에 시작했다. 이 값이
+    영상 설명란의 챕터 링크가 되므로 시청자가 클릭하면 엉뚱한 데로 간다.
+
+    이건 LLM 이 알 수 없는 값이다 — 낭독 시간은 텍스트가 확정된 뒤에야 나온다.
+    검증으로 잡아 재작성시키면 고칠 수 없는 것을 두고 루프만 돈다. 코드로
+    덮어쓴다. (2026-09-03)
+    """
+    out, acc = [], 0.0
+    for ch in chapters:
+        c = dict(ch)
+        c["start_sec"] = int(acc)
+        out.append(c)
+        acc += estimate_narration_sec(ch.get("text", ""), lang)
+    return out
+
+
 def _normalize_chapters(chapters: list[dict], defaults: list[tuple[int, str]]) -> list[dict]:
     normalized = []
     for idx, chapter in enumerate(chapters):
@@ -490,6 +510,9 @@ def _postprocess_long_script(
         (600, "정리와 CTA"),
     ]
     result["chapters"] = _normalize_chapters(result.get("chapters", []), defaults)
+    # 실제 낭독 시간으로 챕터 시각을 확정한다. LLM 의 start_sec 은 균등 분할
+    # 추정이라 설명란 챕터 링크가 어긋난다(실측: 표기 600s → 실제 298s).
+    result["chapters"] = retime_chapters(result["chapters"], lang)
     for chapter in result["chapters"]:
         chapter["text"] = _replace_for_tts(chapter.get("text", ""), replacements)
 
@@ -1316,12 +1339,6 @@ def _verify_video_script(script: dict, lang: str = "ko") -> tuple[bool, list[str
         if w in combined:
             issues.append(f"레거시 페르소나 발견: '{w}'")
 
-    # 최소 길이 (200자)
-    if len(combined) < 200:
-        issues.append(f"스크립트 너무 짧음: 합산 {len(combined)}자 (최소 200자)")
-
-    # 최대 길이 — 낭독 시간이 상한을 넘으면 영상 끝이 잘린다.
-    # 이 검증이 없어서 한국어 대본이 60초 상한의 2배로 생성돼 왔다.
     # 예산은 그 영상의 길이로 잰다. 쇼츠 기준(60초)을 롱폼에도 적용해서,
     # 720초짜리 대본이 288자 예산에 걸려 매번 "너무 김" 이 붙었다. 그러면
     # _needs_more_revision 이 계속 True 라 재작성 루프를 끝까지 돌아 LLM 호출이
@@ -1336,10 +1353,45 @@ def _verify_video_script(script: dict, lang: str = "ko") -> tuple[bool, list[str
         _max_sec = _short_default
     _budget = narration_char_budget(_max_sec, lang)
     _narration_chars = sum(len(ch.get("text", "")) for ch in chapters)
+
+    # 최소 길이. 200자 고정은 쇼츠 시절 기준이라 720초 롱폼이 절반만 채워도
+    # 통과했다 — 실측(2026-09-03)에서 12분 목표 대본의 실제 재생이 5분 50초
+    # (예산의 49%)였는데 아무도 잡지 않았다. 영상 뒷부분이 빈 화면이 된다.
+    # 예산의 일정 비율을 하한으로 두되, 정확히 채우라고 강요하지는 않는다.
+    _MIN_RATIO = 0.8
+    _floor = max(200, int(_budget * _MIN_RATIO))
+    if _narration_chars < _floor:
+        issues.append(
+            f"스크립트 너무 짧음: 합산 {_narration_chars}자 "
+            f"({_max_sec}초 예산 {_budget}자의 {_MIN_RATIO:.0%}인 {_floor}자 미만)"
+        )
+
+    # 최대 길이 — 낭독 시간이 상한을 넘으면 영상 끝이 잘린다.
+    # 이 검증이 없어서 한국어 대본이 60초 상한의 2배로 생성돼 왔다.
     if _narration_chars > _budget:
         issues.append(
             f"스크립트 너무 김: 합산 {_narration_chars}자 ({_max_sec}초 예산 {_budget}자)"
         )
+
+    # 챕터 타임스탬프가 실제 낭독 시간과 맞는지 본다.
+    # start_sec 은 LLM 이 준 값(또는 균등 분할 기본값)을 그대로 쓴다 — 실제
+    # 낭독 길이와 무관하다. 실측(2026-09-03)에서 600s 로 표기된 챕터가 실제로는
+    # 298s 에 시작했다. 이 값이 영상 설명란의 챕터 링크가 되므로, 어긋나면
+    # 시청자가 클릭했을 때 엉뚱한 지점으로 간다.
+    _acc = 0.0
+    for _i, _ch in enumerate(chapters):
+        _declared = _ch.get("start_sec")
+        if isinstance(_declared, (int, float)):
+            # 허용 오차: 낭독 추정 자체가 근사라 초반 몇 초 차이는 문제가 아니다.
+            # 뒤로 갈수록 오차가 누적되므로 비율로도 본다.
+            _tol = max(15.0, _acc * 0.15)
+            if abs(_declared - _acc) > _tol:
+                issues.append(
+                    f"챕터 타임스탬프 불일치: {_i + 1}번째 '{_ch.get('title', '')}' "
+                    f"표기 {int(_declared)}s vs 실제 낭독 {int(_acc)}s"
+                )
+                break   # 하나만 보고한다 — 한 번 어긋나면 뒤는 전부 밀린다
+        _acc += estimate_narration_sec(_ch.get("text", ""), lang)
 
     hook_text = script.get("hook_text") or (chapters[0].get("text", "") if chapters else "")
     cta_text = script.get("cta_text") or (chapters[-1].get("text", "") if chapters else "")
