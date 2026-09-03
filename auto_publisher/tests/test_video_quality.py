@@ -21,7 +21,10 @@ def test_postprocess_long_script_removes_first_person_and_adds_visual_plan():
     result = _postprocess_long_script(raw, title="S&P500 데이터 해설", blog_url="https://investiqs.net/ko/daily/x/", lang="ko")
 
     combined = " ".join(ch["text"] for ch in result["chapters"])
-    assert "제가" not in combined
+    # 부분문자열로 검사하면 "전제가/규제가/공제가" 가 걸린다. 실제 의도는
+    # 1인칭 제거이므로 앞쪽 경계를 적용한 매처로 본다. (2026-09-04)
+    from auto_publisher.compliance import _phrase_pattern
+    assert not _phrase_pattern("제가").search(combined), combined
     assert "결론적으로" not in combined
     assert result["format"] == "longform_broadcast"
     assert result["fallback_visual_plan"]

@@ -546,6 +546,53 @@ def repair_long_sentences(
     return out
 
 
+def ensure_narrative_beats(chapters: list[dict], topic: str = "", lang: str = "ko") -> list[dict]:
+    """훅 유인·반론·CTA 가 없으면 채우되, 문구에 그 대본의 주제를 담는다.
+
+    예전에는 세 문장을 고정 문자열로 갖다 붙였다.
+
+        "끝까지 보면, 데이터가 어디서 갈리는지 알게 됩니다."
+        "다만 이 관점이 틀릴 수 있는 경우는, 실적과 금리 변수가 동시에
+         뒤집히는 구간입니다."
+        "전체 데이터 해석은 블로그와 본문 링크에서 이어서 확인할 수 있습니다."
+
+    그래서 ISA 세금 대본에 "실적과 금리 변수" 가 나왔다. LLM 이 few-shot 을
+    복사한 줄 알았는데 코드가 직접 넣고 있었다. 비평 LLM 이 매번 "주제와
+    동떨어진 기계적 템플릿" 이라고 지적했고 editorial_score 를 깎았다.
+
+    주입을 통째로 없애면 훅 유인·반론·CTA 가 빠질 수 있으므로, 없을 때만
+    채우고 문구는 주제어를 넣어 매 대본마다 달라지게 한다. (2026-09-04)
+    """
+    if not chapters:
+        return chapters
+
+    out = [dict(c) for c in chapters]
+    subject = (topic or "").strip() or "이 주제"
+    joined = " ".join(c.get("text", "") for c in out)
+
+    # 훅: 끝까지 볼 이유
+    if not any(k in out[0].get("text", "") for k in ("끝까지", "마지막까지")):
+        out[0]["text"] = (
+            f"{out[0].get('text', '')} {subject}, 끝까지 보면 어떤 조건에서 결론이 갈리는지 잡힙니다."
+        ).strip()
+
+    # 반론: 이 관점이 틀릴 수 있는 경우
+    if "틀릴 수 있" not in joined and len(out) >= 2:
+        i = -2 if len(out) >= 2 else 0
+        out[i]["text"] = (
+            f"{out[i].get('text', '')} 다만 {subject}에서 전제가 달라지면 이 결론은 뒤집힐 수 있습니다."
+        ).strip()
+
+    # CTA
+    last = out[-1]
+    if "블로그" not in last.get("text", ""):
+        last["text"] = (
+            f"{last.get('text', '')} {subject}의 전체 계산과 근거는 블로그 글에서 이어집니다."
+        ).strip()
+
+    return out
+
+
 def retime_chapters(chapters: list[dict], lang: str = "ko") -> list[dict]:
     """챕터 start_sec 을 실제 낭독 시간 누적으로 다시 계산한다.
 
@@ -627,21 +674,10 @@ def _postprocess_long_script(
     for chapter in result["chapters"]:
         chapter["text"] = _replace_for_tts(chapter.get("text", ""), replacements)
 
-    if result["chapters"]:
-        first = result["chapters"][0]
-        if "끝까지 보면" not in first["text"]:
-            first["text"] = f"{first['text']} 끝까지 보면, 데이터가 어디서 갈리는지 알게 됩니다.".strip()
-
-        last = result["chapters"][-1]
-        if "전체 데이터" not in last["text"] and "블로그" not in last["text"]:
-            last["text"] = f"{last['text']} 전체 데이터 해석은 블로그와 본문 링크에서 이어서 확인할 수 있습니다.".strip()
-
-    combined = " ".join(ch["text"] for ch in result["chapters"])
-    if "틀릴 수 있는 경우" not in combined and len(result["chapters"]) >= 2:
-        result["chapters"][-2]["text"] = (
-            f"{result['chapters'][-2]['text']} 다만 이 관점이 틀릴 수 있는 경우는, "
-            "실적과 금리 변수가 동시에 뒤집히는 구간입니다."
-        ).strip()
+    # 훅 유인·반론·CTA 를 채우되 문구에 주제를 담는다. 예전에는 고정 문자열을
+    # 갖다 붙여 ISA 세금 대본에 "실적과 금리 변수" 가 나왔고, 비평 LLM 이 매번
+    # "주제와 동떨어진 기계적 템플릿" 이라고 지적했다. (2026-09-04)
+    result["chapters"] = ensure_narrative_beats(result["chapters"], topic=title, lang=lang)
 
     result["format"] = "longform_broadcast"
     result["hook_text"] = result["chapters"][0]["text"] if result["chapters"] else title
@@ -1456,10 +1492,14 @@ def _verify_video_script(script: dict, lang: str = "ko") -> tuple[bool, list[str
 
     issues: list[str] = []
 
-    # 1인칭 표현
-    first_person = ["내가", "제가", "저는", "나는"]
-    for w in first_person:
-        if w in combined:
+    # 1인칭 표현. 부분문자열로 찾으면 정상 한국어가 걸린다 —
+    # "전제가/규제가/공제가" 안에 "제가", "국내가" 안에 "내가",
+    # "나타나는" 안에 "나는" 이 들어 있다. 금융·세무 글에서 이런 단어는 피할 수
+    # 없으므로 어떤 모델도 통과하지 못한다. compliance._phrase_pattern 이
+    # 앞쪽 경계 (?<![가-힣]) 로 같은 문제를 이미 풀어 놨다. (2026-09-04)
+    from auto_publisher.compliance import _phrase_pattern
+    for w in ("내가", "제가", "저는", "나는"):
+        if _phrase_pattern(w).search(combined):
             issues.append(f"1인칭 표현 발견: '{w}'")
 
     # 금융 권유 표현 (기존)
