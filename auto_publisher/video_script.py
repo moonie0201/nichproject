@@ -312,6 +312,13 @@ def _replace_for_tts(text: str, replacements: dict[str, str]) -> str:
 
 
 def _pick_key_numbers(text: str, limit: int = 4) -> list[str]:
+    # URL 파라미터는 수치 데이터가 아니다. 국세청 링크의 cntntsId=7875&mi=6449
+    # 에서 7875, 6449 를 뽑아 confidence="exact" 데이터 포인트로 만들었고
+    # 화면 카드 accent 에 "7875, 6449" 가 찍혔다. 뽑기 전에 URL 을 뺀다.
+    # 부가 산출물을 나중에 정제하는 건 증상 치료다 — 여기서 막으면
+    # research_pack·source_data_points·fallback_visual_plan 이 함께 깨끗해진다.
+    # (2026-09-05)
+    text = _URL_RE.sub(" ", text)
     seen: list[str] = []
     for match in _NUMBER_PATTERN.findall(text):
         token = match.strip()
@@ -323,7 +330,9 @@ def _pick_key_numbers(text: str, limit: int = 4) -> list[str]:
 
 
 def _pick_focus_line(text: str, limit: int = 68) -> str:
-    cleaned = re.sub(r"\[[^\]]+\]", "", text)
+    # anchor_sentence·context 로 쓰여 비평 LLM 과 화면 카드에 그대로 간다.
+    cleaned = _URL_RE.sub("", text)
+    cleaned = re.sub(r"\[[^\]]+\]", "", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,.")
     if len(cleaned) <= limit:
         return cleaned
@@ -656,23 +665,6 @@ def normalize_ending_style(chapters: list[dict], target: str = "polite") -> list
     return out
 
 
-def strip_unspeakable_deep(data):
-    """중첩 구조 안의 문자열에서 낭독 불가 토큰을 지운다.
-
-    strip_unspeakable 을 챕터 텍스트에만 적용했더니 research_pack(13건),
-    source_data_points(10건), fallback_visual_plan(2건)에 URL 파라미터가
-    그대로 남았다. 비평 LLM 이 "URL 파라미터가 유의미한 수치 데이터처럼
-    노출되는 데이터 정제 오류" 라고 지적했다. (2026-09-04)
-    """
-    if isinstance(data, str):
-        return strip_unspeakable(data)
-    if isinstance(data, dict):
-        return {k: strip_unspeakable_deep(v) for k, v in data.items()}
-    if isinstance(data, list):
-        return [strip_unspeakable_deep(x) for x in data]
-    return data
-
-
 def find_style_inconsistency(chapters: list[dict], min_ratio: float = 0.15) -> list[str]:
     """섞여 있는 소수 어투 문장을 돌려준다.
 
@@ -725,6 +717,9 @@ def strip_unspeakable_chapters(chapters: list[dict]) -> list[dict]:
     return out
 
 
+_TRAILING_PUNCT = ",.?!;:·-—–\"'“”‘’「」()[]"
+
+
 def topic_keyword(title: str, max_chars: int = 12) -> str:
     """제목에서 짧은 주제어를 뽑는다.
 
@@ -756,7 +751,10 @@ def topic_keyword(title: str, max_chars: int = 12) -> str:
             break
         acc.append(w)
     kw = " ".join(acc) if acc else t[:max_chars]
-    return _strip_trailing_particle(kw)
+    # 자른 자리에 구두점이 딸려 오면 문구에 넣을 때 "ISA 만기 자금,, 숫자",
+    # "ISA 만기 자금,는" 같은 비문이 된다. (2026-09-05)
+    kw = kw.strip().rstrip(_TRAILING_PUNCT)
+    return _strip_trailing_particle(kw.strip())
 
 
 # 뒤에 붙은 조사만 떼어낸다. 어절 단위로 자르면 "적립식 투자에서" 처럼 조사가
@@ -947,10 +945,6 @@ def _postprocess_long_script(
     result["chapters"] = ensure_narrative_beats(result["chapters"], topic=title, lang=lang)
     # 어투 통일은 문구 주입 뒤에 돌려야 주입된 문장까지 함께 맞춰진다.
     result["chapters"] = normalize_ending_style(result["chapters"], target="polite")
-    # 대본 외 산출물(research_pack, visual_beats 등)에도 URL 파라미터가 남는다.
-    for _key in ("research_pack", "visual_beats", "fallback_visual_plan", "source_data_points"):
-        if _key in result:
-            result[_key] = strip_unspeakable_deep(result[_key])
 
     result["format"] = "longform_broadcast"
     result["hook_text"] = result["chapters"][0]["text"] if result["chapters"] else title
