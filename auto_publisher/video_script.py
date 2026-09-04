@@ -599,6 +599,80 @@ _POLITE_END_RE = re.compile(r"(습니다|합니다|됩니다|입니다|바랍니
 _PLAIN_END_RE = re.compile(r"(한다|된다|이다|않다|있다|없다|같다)$")
 
 
+# 평서체 → 경어체 변환. 어미가 붙는 자리가 정해져 있어 규칙으로 처리된다.
+# 긴 목록이 아니라 실측에서 실제로 나온 형태만 넣는다 — 없는 활용을 상상해
+# 규칙을 늘리면 오히려 멀쩡한 문장을 건드린다.
+_PLAIN_TO_POLITE = [
+    (re.compile(r"해야 한다$"), "해야 합니다"),
+    (re.compile(r"([가-힣])야 한다$"), r"\1야 합니다"),
+    (re.compile(r"안 된다$"), "안 됩니다"),
+    (re.compile(r"([가-힣])된다$"), r"\1됩니다"),
+    (re.compile(r"때문이다$"), "때문입니다"),
+    (re.compile(r"([가-힣])이다$"), r"\1입니다"),
+    (re.compile(r"있다$"), "있습니다"),
+    (re.compile(r"없다$"), "없습니다"),
+    (re.compile(r"같다$"), "같습니다"),
+    (re.compile(r"않다$"), "않습니다"),
+    (re.compile(r"([가-힣])한다$"), r"\1합니다"),
+]
+
+
+def normalize_ending_style(chapters: list[dict], target: str = "polite") -> list[dict]:
+    """종결어미를 한 어투로 맞춘다.
+
+    실측(2026-09-04): 한 챕터가 통째로 평서체(경어 0 : 평서 7)였다. 탐지는
+    7건 잡았고 재작성도 돌았는데 고쳐지지 않았다. 어투는 문장 길이처럼
+    기계적으로 교정 가능한 문제다 — 지적하고 재생성을 기다릴 게 아니라
+    코드로 바꾼다. (2026-09-04)
+
+    의문문·감탄문은 건드리지 않는다. 지금은 경어체(polite)만 지원한다.
+    """
+    if target != "polite":
+        return [dict(c) for c in chapters or []]
+
+    out = []
+    for ch in chapters or []:
+        c = dict(ch)
+        sents = split_sentences_ko(ch.get("text", ""))
+        fixed = []
+        for sent in sents:
+            stripped = sent.rstrip()
+            if stripped.endswith(("?", "!")):
+                fixed.append(sent)
+                continue
+            tail = ""
+            body = stripped
+            while body and body[-1] in ".…\"'":
+                tail = body[-1] + tail
+                body = body[:-1]
+            for pat, rep in _PLAIN_TO_POLITE:
+                new = pat.sub(rep, body)
+                if new != body:
+                    body = new
+                    break
+            fixed.append(body + (tail or "."))
+        c["text"] = " ".join(fixed) if sents else ch.get("text", "")
+        out.append(c)
+    return out
+
+
+def strip_unspeakable_deep(data):
+    """중첩 구조 안의 문자열에서 낭독 불가 토큰을 지운다.
+
+    strip_unspeakable 을 챕터 텍스트에만 적용했더니 research_pack(13건),
+    source_data_points(10건), fallback_visual_plan(2건)에 URL 파라미터가
+    그대로 남았다. 비평 LLM 이 "URL 파라미터가 유의미한 수치 데이터처럼
+    노출되는 데이터 정제 오류" 라고 지적했다. (2026-09-04)
+    """
+    if isinstance(data, str):
+        return strip_unspeakable(data)
+    if isinstance(data, dict):
+        return {k: strip_unspeakable_deep(v) for k, v in data.items()}
+    if isinstance(data, list):
+        return [strip_unspeakable_deep(x) for x in data]
+    return data
+
+
 def find_style_inconsistency(chapters: list[dict], min_ratio: float = 0.15) -> list[str]:
     """섞여 있는 소수 어투 문장을 돌려준다.
 
@@ -703,6 +777,21 @@ def _strip_trailing_particle(text: str) -> str:
     return " ".join(words)
 
 
+def _josa(word: str, with_batchim: str, without: str) -> str:
+    """받침에 맞는 조사를 고른다.
+
+    문구를 변형하면서 "수익률는", "이전는" 이 나왔다. 주제어가 매번 달라지는
+    이상 조사도 같이 골라야 한다. (2026-09-04)
+    """
+    if not word:
+        return without
+    ch = word[-1]
+    if "가" <= ch <= "힣":
+        return with_batchim if (ord(ch) - 0xAC00) % 28 else without
+    # 숫자·영문으로 끝나면 발음 기준으로 판단하기 어렵다 — 받침 없는 쪽이 무난하다.
+    return without
+
+
 def ensure_narrative_beats(chapters: list[dict], topic: str = "", lang: str = "ko") -> list[dict]:
     """훅 유인·반론·CTA 가 없으면 채우되, 문구에 그 대본의 주제를 담는다.
 
@@ -727,25 +816,42 @@ def ensure_narrative_beats(chapters: list[dict], topic: str = "", lang: str = "k
     subject = topic_keyword(topic)
     joined = " ".join(c.get("text", "") for c in out)
 
-    # 훅: 끝까지 볼 이유
+    # 주제어만 갈아끼우면 문장 틀이 매번 같아 "기계식 템플릿" 으로 읽힌다.
+    # 주제 해시로 변형을 고른다 — 무작위가 아니라 결정적이어야 캐시 비교가
+    # 성립한다. (2026-09-04)
+    pick = int(hashlib.sha1(subject.encode("utf-8")).hexdigest(), 16)
+
     if not any(k in out[0].get("text", "") for k in ("끝까지", "마지막까지")):
-        out[0]["text"] = (
-            f"{out[0].get('text', '')} {subject}, 끝까지 보면 어떤 조건에서 결론이 갈리는지 잡힙니다."
-        ).strip()
+        hooks = [
+            f"{subject}{_josa(subject, '은', '는')} 조건에 따라 답이 갈립니다. 어디서 갈리는지 끝까지 보시죠.",
+            f"{subject}, 여기서 한 가지만 잘못 알아도 손해를 봅니다. 끝까지 보시죠.",
+            f"{subject}, 숫자 하나만 바뀌어도 결론이 달라집니다. 마지막까지 함께 보시죠.",
+            f"{subject}에서 사람들이 가장 많이 놓치는 지점을 끝까지 짚어보겠습니다.",
+            f"{subject}{_josa(subject, '을', '를')} 판단하는 기준이 뭔지, 끝까지 보시면 정리됩니다.",
+        ]
+        out[0]["text"] = f"{out[0].get('text', '')} {hooks[pick % len(hooks)]}".strip()
 
-    # 반론: 이 관점이 틀릴 수 있는 경우
     if "틀릴 수 있" not in joined and len(out) >= 2:
-        i = -2 if len(out) >= 2 else 0
-        out[i]["text"] = (
-            f"{out[i].get('text', '')} 다만 {subject}에서 전제가 달라지면 이 결론은 뒤집힐 수 있습니다."
-        ).strip()
+        i = -2
+        counters = [
+            f"물론 {subject}의 전제가 달라지면 이 결론도 틀릴 수 있습니다.",
+            f"다만 세법이나 상품 구조가 바뀌면 {subject}의 답도 틀릴 수 있습니다.",
+            f"{subject}{_josa(subject, '은', '는')} 개인 상황에 따라 반대 결론이 나올 수도 있습니다.",
+            f"반대로 조건이 맞지 않으면 {subject}의 이점은 사라집니다.",
+            f"여기서 든 가정이 본인과 다르다면 {subject}의 판단도 달라집니다.",
+        ]
+        out[i]["text"] = f"{out[i].get('text', '')} {counters[pick % len(counters)]}".strip()
 
-    # CTA
     last = out[-1]
     if "블로그" not in last.get("text", ""):
-        last["text"] = (
-            f"{last.get('text', '')} {subject}의 전체 계산과 근거는 블로그 글에서 이어집니다."
-        ).strip()
+        ctas = [
+            f"{subject} 계산 과정은 블로그에 표로 정리해뒀습니다.",
+            f"{subject}의 근거 자료와 계산기는 블로그에서 확인하세요.",
+            f"숫자를 직접 넣어보고 싶으시면 블로그 글을 참고하시면 됩니다.",
+            f"{subject}{_josa(subject, '을', '를')} 사례별로 나눠 정리한 글이 블로그에 있습니다.",
+            f"더 자세한 조건별 정리는 블로그 글에 있습니다.",
+        ]
+        last["text"] = f"{last.get('text', '')} {ctas[pick % len(ctas)]}".strip()
 
     return out
 
@@ -839,6 +945,12 @@ def _postprocess_long_script(
     # 갖다 붙여 ISA 세금 대본에 "실적과 금리 변수" 가 나왔고, 비평 LLM 이 매번
     # "주제와 동떨어진 기계적 템플릿" 이라고 지적했다. (2026-09-04)
     result["chapters"] = ensure_narrative_beats(result["chapters"], topic=title, lang=lang)
+    # 어투 통일은 문구 주입 뒤에 돌려야 주입된 문장까지 함께 맞춰진다.
+    result["chapters"] = normalize_ending_style(result["chapters"], target="polite")
+    # 대본 외 산출물(research_pack, visual_beats 등)에도 URL 파라미터가 남는다.
+    for _key in ("research_pack", "visual_beats", "fallback_visual_plan", "source_data_points"):
+        if _key in result:
+            result[_key] = strip_unspeakable_deep(result[_key])
 
     result["format"] = "longform_broadcast"
     result["hook_text"] = result["chapters"][0]["text"] if result["chapters"] else title

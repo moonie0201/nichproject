@@ -64,7 +64,7 @@ def test_adds_counterpoint_when_missing():
     out = ensure_narrative_beats(chs, topic="배당 재투자", lang="ko")
     joined = " ".join(c["text"] for c in out)
     # 문구는 주제어를 담아 매번 달라지므로 특정 표현이 아니라 "반론이 있는가"를 본다
-    assert any(k in joined for k in ("뒤집힐", "틀릴 수 있", "달라지면")), joined
+    assert any(k in joined for k in ("뒤집힐", "틀릴 수 있", "달라지", "반대")), joined
 
 
 # ── 이미 있으면 덧붙이지 않는다 ──────────────────────────────

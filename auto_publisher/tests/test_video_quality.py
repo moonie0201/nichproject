@@ -29,7 +29,8 @@ def test_postprocess_long_script_removes_first_person_and_adds_visual_plan():
     assert result["format"] == "longform_broadcast"
     assert result["fallback_visual_plan"]
     assert result["visual_beats"]
-    assert "끝까지 보면" in result["chapters"][0]["text"]
+    # 훅 문구는 주제마다 달라진다. 특정 문장이 아니라 "끝까지 볼 이유가 있는가"를 본다.
+    assert any(k in result["chapters"][0]["text"] for k in ("끝까지", "마지막까지"))
 
 
 def test_postprocess_short_script_expands_short_cta_and_tags():
