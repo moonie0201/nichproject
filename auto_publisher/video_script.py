@@ -567,6 +567,79 @@ _TOPIC_TAIL_RE = re.compile(
 )
 
 
+# 영상 대본은 소리 내어 읽는다. URL·쿼리 파라미터·화면 식별번호는 낭독할 수
+# 없다. 실측(2026-09-04) 롱폼에 이런 문장이 나왔다.
+#
+#   "국세청 세법 가이드(콘텐츠 식별번호 7875, 메뉴 6449)에 따르면요, …" (133자)
+#
+# 출처 URL 이 프롬프트에 통째로 실려 LLM 이 쿼리 파라미터를 대본에 옮겨 적었다.
+# 이 괄호 하나가 "식별번호 낭독", "133자 초장문" 두 지적을 동시에 만들었다.
+_URL_RE = re.compile(r"https?://\S+|\bwww\.\S+")
+# 괄호 안이 통째로 식별자인 경우만 지운다. "(연 300만원)" 같은 정보는 남긴다.
+_ID_PAREN_RE = re.compile(
+    r"[\(（][^)）]*?(?:식별번호|메뉴\s*\d|cntntsId|menuNo|mi=)[^)）]*[\)）]"
+)
+_ID_TOKEN_RE = re.compile(r"\b(?:cntntsId|menuNo|mi)\s*=\s*\d+")
+
+
+# 종결어미. 방송 대본은 한 어투로 통일돼야 한다 — 비평 LLM 이 "평어체와
+# 경어체 혼용" 을 반복 지적했다. 다수 어투를 기준으로 소수를 골라낸다.
+_POLITE_END_RE = re.compile(r"(습니다|합니다|됩니다|입니다|바랍니다|시다|세요)$")
+_PLAIN_END_RE = re.compile(r"(한다|된다|이다|않다|있다|없다|같다)$")
+
+
+def find_style_inconsistency(chapters: list[dict], min_ratio: float = 0.15) -> list[str]:
+    """섞여 있는 소수 어투 문장을 돌려준다.
+
+    의문문·감탄문은 어투 판정에서 뺀다. 소수 비율이 min_ratio 를 넘으면
+    "둘 다 쓰는 대본" 이므로 굳이 지적하지 않는다 — 한쪽이 명백한 실수일 때만
+    잡는다. (2026-09-04)
+    """
+    polite, plain = [], []
+    for ch in chapters or []:
+        for sent in split_sentences_ko(ch.get("text", "")):
+            body = sent.rstrip(".!?…\"' ")
+            if sent.rstrip().endswith(("?", "!")):
+                continue
+            if _POLITE_END_RE.search(body):
+                polite.append(sent)
+            elif _PLAIN_END_RE.search(body):
+                plain.append(sent)
+
+    total = len(polite) + len(plain)
+    if total < 4 or not polite or not plain:
+        return []
+    minority = plain if len(plain) <= len(polite) else polite
+    if len(minority) / total > min_ratio:
+        return []
+    return minority
+
+
+def strip_unspeakable(text: str) -> str:
+    """낭독할 수 없는 토큰을 지운다.
+
+    금액·비율·기간 같은 의미 있는 숫자는 건드리지 않는다 — 식별자 형태만
+    골라낸다. 지운 뒤 남는 빈 괄호와 겹친 공백, 조사 앞 공백을 정리한다.
+    """
+    t = text or ""
+    t = _ID_PAREN_RE.sub("", t)
+    t = _URL_RE.sub("", t)
+    t = _ID_TOKEN_RE.sub("", t)
+    t = re.sub(r"[\(（]\s*[\)）]", "", t)          # 빈 괄호
+    t = re.sub(r"\s+([,.!?])", r"\1", t)          # 문장부호 앞 공백
+    t = re.sub(r"\s{2,}", " ", t)
+    return t.strip()
+
+
+def strip_unspeakable_chapters(chapters: list[dict]) -> list[dict]:
+    out = []
+    for ch in chapters:
+        c = dict(ch)
+        c["text"] = strip_unspeakable(ch.get("text", ""))
+        out.append(c)
+    return out
+
+
 def topic_keyword(title: str, max_chars: int = 12) -> str:
     """제목에서 짧은 주제어를 뽑는다.
 
@@ -737,7 +810,11 @@ def _postprocess_long_script(
         (600, "정리와 CTA"),
     ]
     result["chapters"] = _normalize_chapters(result.get("chapters", []), defaults)
-    # 긴 문장을 먼저 쪼갠다. 프롬프트로는 지켜지지 않아(실측: 문장 30%가 60자
+    # 낭독할 수 없는 토큰(URL·식별번호)을 먼저 걷어낸다. 이걸 남긴 채 문장을
+    # 쪼개면 식별번호가 든 조각이 그대로 남는다 — 실측에서 이 괄호 하나가
+    # "식별번호 낭독"과 "133자 초장문" 두 지적을 동시에 만들었다.
+    result["chapters"] = strip_unspeakable_chapters(result["chapters"])
+    # 긴 문장을 쪼갠다. 프롬프트로는 지켜지지 않아(실측: 문장 30%가 60자
     # 초과) 파이프라인이 강제한다. 텍스트가 바뀌므로 낭독 시간 계산보다 앞선다.
     if os.getenv("SENTENCE_REPAIR", "1") == "1":
         result["chapters"] = repair_long_sentences(result["chapters"], lang)
@@ -1271,7 +1348,7 @@ _ISSUE_SEVERITY: list[tuple[tuple[str, ...], str]] = [
     (("1인칭 표현", "레거시 페르소나", "리스크 파트 부족", "핵심 숫자 부족",
       "너무 짧음", "너무 김"), "major"),
     # 읽기 흐름
-    (("교과서 문체", "CTA 약함", "시청 유인 문구 부족"), "medium"),
+    (("교과서 문체", "CTA 약함", "시청 유인 문구 부족", "종결어미 혼용"), "medium"),
     # 자동 교정이 가능한 것들 — 크게 벌하지 않는다
     (("문장 과장", "마크다운 누출", "타임스탬프 불일치"), "minor"),
 ]
@@ -1662,6 +1739,11 @@ def _verify_video_script(script: dict, lang: str = "ko") -> tuple[bool, list[str
                 )
                 break   # 하나만 보고한다 — 한 번 어긋나면 뒤는 전부 밀린다
         _acc += estimate_narration_sec(_ch.get("text", ""), lang)
+
+    # 종결어미 혼용. 방송 대본은 한 어투로 통일돼야 한다 — 비평 LLM 이 반복
+    # 지적하던 항목이라 코드로 잡아 재작성 프롬프트에 넘긴다. (2026-09-04)
+    for _sent in find_style_inconsistency(chapters):
+        issues.append(f"종결어미 혼용: '{_sent.strip()[:30]}…'")
 
     hook_text = script.get("hook_text") or (chapters[0].get("text", "") if chapters else "")
     cta_text = script.get("cta_text") or (chapters[-1].get("text", "") if chapters else "")
