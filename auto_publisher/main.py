@@ -282,6 +282,120 @@ def _validate_video_file(path: str, expected_duration_sec: float,
     }
 
 
+def _build_longform(slug, blog_md, lang, blog_url, video_data_pack, cache_dir,
+                    authoritative_charts, upload, privacy, results) -> dict | None:
+    """롱폼 대본·TTS·합성·업로드. 실패하면 None 을 돌려주고 쇼츠는 계속 간다.
+
+    SKIP_LONG_VIDEO=true 로 오래 꺼둔 동안 이 경로의 `return None` 두 개가
+    do_make_video 전체를 중단시킨다는 게 드러나지 않았다. 롱폼을 다시 켜면
+    대본이 비거나 ffmpeg 가 실패할 때 쇼츠까지 같이 죽는다. 지금 조회수를
+    내는 쪽은 쇼츠다 — 롱폼 실패가 쇼츠를 끌고 내려가면 안 된다.
+    실패는 results["long_error"] 에 남긴다. 조용히 넘어가면 롱폼이 몇 주째
+    안 올라가도 아무도 모른다. (2026-09-05)
+    """
+    import time
+    from pathlib import Path
+
+    import auto_publisher.video_composer as _vc
+    import auto_publisher.video_script as _vs
+    import auto_publisher.video_tts as _vt
+    from auto_publisher.video_composer import _resolve_chart_path
+
+    try:
+        _t0 = time.time()
+        logger.info(f"[STEP_START] generate_long_video_script slug={slug}")
+        long_script = _vs.generate_long_video_script(blog_md, lang, blog_url=blog_url, data_pack=video_data_pack)
+        logger.info(f"[STEP_END] generate_long_video_script took {time.time()-_t0:.1f}s")
+        long_text = _vs.script_to_plain_text(long_script)
+        if not long_text:
+            logger.error("롱폼 대사 비어있음")
+            return None
+
+        long_mp3 = cache_dir / "long.mp3"
+        long_srt = cache_dir / "long.srt"
+        _t0 = time.time()
+        logger.info(f"[STEP_START] long_tts slug={slug}")
+        tts_info = _vt.synthesize_tts_with_srt(long_text, lang, long_mp3, long_srt)
+        logger.info(f"[STEP_END] long_tts took {time.time()-_t0:.1f}s")
+
+        # 롱폼 차트: 블로그 실제 차트 우선 + LLM 지정 차트 중 유효한 것만 추가
+        llm_long_charts = [c.get("chart") for c in long_script.get("chapters", []) if c.get("chart")]
+        valid_llm_long = [c for c in llm_long_charts
+                          if _resolve_chart_path(c) and Path(_resolve_chart_path(c)).exists()]
+        long_charts = authoritative_charts + [c for c in valid_llm_long if c not in authoritative_charts]
+        if not long_charts:
+            logger.warning(f"[{slug}] 블로그에 차트 없음 — fallback 카드 비주얼로 합성")
+
+        # Sonnet PPT 슬라이드 prepend (롱폼 시각 풍부도 ↑)
+        if os.getenv("USE_SONNET_SLIDES", "true").lower() in ("true", "1", "yes"):
+            try:
+                from auto_publisher.sonnet_slides import generate_slides
+                from auto_publisher.slide_renderer import render_slides
+                slide_summary = (video_data_pack.get("summary")
+                                 or video_data_pack.get("description")
+                                 or long_text[:500])
+                slides_data = generate_slides(
+                    title=video_data_pack.get("title", slug),
+                    summary=slide_summary[:500],
+                    num_slides=int(os.getenv("SONNET_SLIDES_COUNT", "5")),
+                )
+                if slides_data:
+                    slide_pngs = render_slides(slides_data, cache_dir / "slides")
+                    if slide_pngs:
+                        long_charts = [str(p) for p in slide_pngs] + long_charts
+                        logger.info(f"[{slug}] PPT 슬라이드 {len(slide_pngs)}개 prepend "
+                                    f"→ 총 차트 {len(long_charts)}개")
+            except Exception as e:
+                logger.warning(f"PPT 슬라이드 생성 실패 (원본 차트만 사용): {e}")
+
+        long_mp4 = cache_dir / "long.mp4"
+        _t0 = time.time()
+        logger.info(f"[STEP_START] long_video_compose slug={slug}")
+        if not _vc.compose_video(slug=f"{slug}_long",
+                             audio_path=long_mp3, srt_path=long_srt,
+                             chart_paths=long_charts,
+                             audio_duration_sec=tts_info["duration_sec"],
+                             out_path=long_mp4, aspect="16:9",
+                             fallback_visual_plan=long_script.get("fallback_visual_plan"),
+                             visual_beats=long_script.get("visual_beats"),
+                             source_data_points=long_script.get("source_data_points")):
+            logger.error("롱폼 영상 합성 실패")
+            return None
+        logger.info(f"[STEP_END] long_video_compose took {time.time()-_t0:.1f}s")
+        vq = _validate_video_file(long_mp4, tts_info["duration_sec"], "16:9")
+        if not vq["ok"]:
+            logger.warning(f"롱폼 품질 검증 실패: {vq['issues']}")
+        results["long_mp4"] = str(long_mp4)
+        results["long_duration_sec"] = tts_info["duration_sec"]
+        results["long_video_quality"] = vq
+
+        # 업로드
+        if upload:
+            try:
+                from auto_publisher.video_uploader import upload_youtube
+                _t0 = time.time()
+                logger.info(f"[STEP_START] long_youtube_upload slug={slug}")
+                up = upload_youtube(
+                    video_path=long_mp4,
+                    title=long_script["title"],
+                    description=long_script.get("description", "") + f"\n\n원본 블로그: {blog_url}",
+                    tags=long_script.get("tags", []),
+                    is_short=False, privacy=privacy,
+                )
+                logger.info(f"[STEP_END] long_youtube_upload took {time.time()-_t0:.1f}s")
+                results["long_youtube"] = up
+            except Exception as e:
+                logger.error(f"롱폼 업로드 실패: {e}")
+                results["long_upload_error"] = str(e)
+
+    except Exception as exc:
+        logger.error("[%s] 롱폼 실패 — 쇼츠만 진행: %s", slug, exc)
+        results["long_error"] = str(exc)
+        return None
+    return {"script": long_script,
+            "url": results.get("long_youtube", {}).get("url", blog_url)}
+
+
 def do_make_video(slug: str, lang: str = "ko",
                   upload: bool = True, privacy: str = "public") -> dict | None:
     """블로그 slug → 롱폼 + 쇼츠 영상 생성 + YouTube 업로드"""
@@ -331,93 +445,15 @@ def do_make_video(slug: str, lang: str = "ko",
         long_script = {"title": video_data_pack.get("title", slug), "chapters": [], "tags": [], "description": ""}
         long_url = blog_url
     else:
-        _t0 = time.time()
-        logger.info(f"[STEP_START] generate_long_video_script slug={slug}")
-        long_script = generate_long_video_script(blog_md, lang, blog_url=blog_url, data_pack=video_data_pack)
-        logger.info(f"[STEP_END] generate_long_video_script took {time.time()-_t0:.1f}s")
-        long_text = script_to_plain_text(long_script)
-        if not long_text:
-            logger.error("롱폼 대사 비어있음")
-            return None
-
-        long_mp3 = cache_dir / "long.mp3"
-        long_srt = cache_dir / "long.srt"
-        _t0 = time.time()
-        logger.info(f"[STEP_START] long_tts slug={slug}")
-        tts_info = synthesize_tts_with_srt(long_text, lang, long_mp3, long_srt)
-        logger.info(f"[STEP_END] long_tts took {time.time()-_t0:.1f}s")
-
-        # 롱폼 차트: 블로그 실제 차트 우선 + LLM 지정 차트 중 유효한 것만 추가
-        llm_long_charts = [c.get("chart") for c in long_script.get("chapters", []) if c.get("chart")]
-        valid_llm_long = [c for c in llm_long_charts
-                          if _resolve_chart_path(c) and Path(_resolve_chart_path(c)).exists()]
-        long_charts = authoritative_charts + [c for c in valid_llm_long if c not in authoritative_charts]
-        if not long_charts:
-            logger.warning(f"[{slug}] 블로그에 차트 없음 — fallback 카드 비주얼로 합성")
-
-        # Sonnet PPT 슬라이드 prepend (롱폼 시각 풍부도 ↑)
-        if os.getenv("USE_SONNET_SLIDES", "true").lower() in ("true", "1", "yes"):
-            try:
-                from auto_publisher.sonnet_slides import generate_slides
-                from auto_publisher.slide_renderer import render_slides
-                slide_summary = (video_data_pack.get("summary")
-                                 or video_data_pack.get("description")
-                                 or long_text[:500])
-                slides_data = generate_slides(
-                    title=video_data_pack.get("title", slug),
-                    summary=slide_summary[:500],
-                    num_slides=int(os.getenv("SONNET_SLIDES_COUNT", "5")),
-                )
-                if slides_data:
-                    slide_pngs = render_slides(slides_data, cache_dir / "slides")
-                    if slide_pngs:
-                        long_charts = [str(p) for p in slide_pngs] + long_charts
-                        logger.info(f"[{slug}] PPT 슬라이드 {len(slide_pngs)}개 prepend "
-                                    f"→ 총 차트 {len(long_charts)}개")
-            except Exception as e:
-                logger.warning(f"PPT 슬라이드 생성 실패 (원본 차트만 사용): {e}")
-
-        long_mp4 = cache_dir / "long.mp4"
-        _t0 = time.time()
-        logger.info(f"[STEP_START] long_video_compose slug={slug}")
-        if not compose_video(slug=f"{slug}_long",
-                             audio_path=long_mp3, srt_path=long_srt,
-                             chart_paths=long_charts,
-                             audio_duration_sec=tts_info["duration_sec"],
-                             out_path=long_mp4, aspect="16:9",
-                             fallback_visual_plan=long_script.get("fallback_visual_plan"),
-                             visual_beats=long_script.get("visual_beats"),
-                             source_data_points=long_script.get("source_data_points")):
-            logger.error("롱폼 영상 합성 실패")
-            return None
-        logger.info(f"[STEP_END] long_video_compose took {time.time()-_t0:.1f}s")
-        vq = _validate_video_file(long_mp4, tts_info["duration_sec"], "16:9")
-        if not vq["ok"]:
-            logger.warning(f"롱폼 품질 검증 실패: {vq['issues']}")
-        results["long_mp4"] = str(long_mp4)
-        results["long_duration_sec"] = tts_info["duration_sec"]
-        results["long_video_quality"] = vq
-
-        # 업로드
-        if upload:
-            try:
-                from auto_publisher.video_uploader import upload_youtube
-                _t0 = time.time()
-                logger.info(f"[STEP_START] long_youtube_upload slug={slug}")
-                up = upload_youtube(
-                    video_path=long_mp4,
-                    title=long_script["title"],
-                    description=long_script.get("description", "") + f"\n\n원본 블로그: {blog_url}",
-                    tags=long_script.get("tags", []),
-                    is_short=False, privacy=privacy,
-                )
-                logger.info(f"[STEP_END] long_youtube_upload took {time.time()-_t0:.1f}s")
-                results["long_youtube"] = up
-            except Exception as e:
-                logger.error(f"롱폼 업로드 실패: {e}")
-                results["long_upload_error"] = str(e)
-
-        long_url = results.get("long_youtube", {}).get("url", blog_url)
+        _long = _build_longform(slug, blog_md, lang, blog_url, video_data_pack, cache_dir,
+                                authoritative_charts, upload, privacy, results)
+        if _long is None:
+            # 롱폼이 죽어도 쇼츠는 만든다. 대본은 스킵 경로와 같은 스텁을 쓴다.
+            long_script = {"title": video_data_pack.get("title", slug),
+                           "chapters": [], "tags": [], "description": ""}
+            long_url = blog_url
+        else:
+            long_script, long_url = _long["script"], _long["url"]
 
     # ─── 2) 쇼츠 (롱폼 압축) ───
     _t0 = time.time()
