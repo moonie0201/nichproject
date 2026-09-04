@@ -470,6 +470,9 @@ _REPAIR_PROMPT = """다음 문장들이 낭독하기에 너무 깁니다. 각각
 
 규칙:
 - 각 문장은 45자 이하로 만든다.
+- **각 문장은 반드시 마침표로 끝나는 완전한 문장이어야 한다.** 쉼표나
+  연결어미("~하면요,", "~인데요,")로 끝내지 마라. 그렇게 하면 두 조각이
+  다시 한 문장이 되어 아무것도 고쳐지지 않는다.
 - 숫자, 고유명사, 조건, 인과관계를 하나도 빼지 않는다.
 - 없던 사실을 만들지 않는다.
 - 1인칭(제가/저는/내가)을 쓰지 않는다.
@@ -541,12 +544,20 @@ def repair_long_sentences(
                 cand = [x.strip() for x in (grp if isinstance(grp, list) else [grp])
                         if isinstance(x, str) and x.strip()]
                 joined = " ".join(cand)
+                # 조각별 길이만 보면 안 된다. LLM 이 첫 조각을 쉼표로 끝내면
+                # (실측 2026-09-04: "…중도 인출하면요," + "…환수됩니다.")
+                # 38자/28자로 각각 통과하지만, 이어 붙이면 문장 분리가 종결부호
+                # 기준이라 67자 한 문장으로 되돌아간다. 교정을 "통과" 한 60자
+                # 초과 문장이 9개 남아 있던 이유다.
+                # 이어 붙인 결과를 다시 분리해 확인한다.
+                rejoined_ok = all(len(x) <= limit for x in split_sentences_ko(joined))
                 if (cand
                         and all(len(x) <= limit for x in cand)
+                        and rejoined_ok
                         and _numbers_in(src) <= _numbers_in(joined)):
                     fixed[src] = cand
                 else:
-                    logger.info("문장 교정 거부(길이 초과 또는 숫자 누락) — 원문 유지")
+                    logger.info("문장 교정 거부(길이·재결합·숫자 검사 실패) — 원문 유지")
         else:
             logger.warning("문장 교정 응답 개수 불일치(%s vs %s) — 원문 유지",
                            len(groups), len(longs))

@@ -157,3 +157,49 @@ def test_one_call_per_chapter_not_per_sentence():
     repair_long_sentences(chs, "ko", max_chars=60, llm=fake)
     assert len(calls) == 1, f"챕터당 1회여야 한다: {len(calls)}회"
     assert long_a[:15] in calls[0] and long_b[:15] in calls[0], "긴 문장을 함께 보낸다"
+
+
+# ── 조각이 문장으로 끝나야 한다 ──────────────────────────────
+#
+# 실측(2026-09-04): LLM 이 이렇게 답했다.
+#
+#   ["주택 구입이나 ... 중도 인출하면요,",          ← 쉼표로 끝남
+#    "그동안 감면받았던 세액공제 혜택이 전액 환수됩니다."]
+#
+# 조각별 길이는 38자/28자로 통과하지만, 다시 이어 붙이면 67자 한 문장으로
+# 되돌아간다. 문장 분리는 종결부호를 기준으로 하기 때문이다. 교정을 통과했는데
+# 60자 초과가 9개 남아 있던 이유가 이것이다.
+
+def test_rejects_fragment_not_ending_with_terminator():
+    """쉼표·연결어미로 끝나는 조각은 문장이 아니다.
+
+    조각별 길이는 통과하지만 이어 붙이면 원래 길이로 되돌아간다 — 문장 분리가
+    종결부호 기준이기 때문이다. 실측에서 이 때문에 교정을 "통과" 한 67~104자
+    문장이 9개 남았다.
+    """
+    frag = ["주택 구입이나 긴급 생활자금 등으로 만 55세 전에 중도 인출하면요,",
+            "그동안 감면받았던 세액공제 혜택이 전액 환수됩니다."]
+    assert all(len(x) <= 60 for x in frag), "조각별로는 통과하는 상황을 재현한다"
+    assert len(" ".join(frag)) > 60, "이어 붙이면 초과한다"
+
+    chs = _chapters(" ".join(frag))
+    out = repair_long_sentences(chs, "ko", max_chars=60,
+                                llm=lambda p, context="": {"repaired": [frag]})
+    # 이런 응답은 거부돼 원문이 유지된다(고쳐지지 않은 채 통과하는 것보다 낫다).
+    # 실제 해법은 프롬프트에서 "각 문장은 마침표로 끝나야 한다"를 요구하는 것이고,
+    # 그 뒤 실측에서 60자 초과가 3개 → 0개가 됐다.
+    assert " ".join(frag) in out[0]["text"], "쉼표로 끝나는 조각은 받아들이지 않는다"
+
+
+def test_result_actually_has_no_long_sentence_after_rejoin():
+    """조각을 이어 붙인 뒤 다시 나눠도 60자를 넘지 않아야 한다.
+
+    조각별 검사만으로는 부족하다 — 최종 텍스트를 다시 분리해 확인한다.
+    """
+    good = ["ISA 만기 자금은 연금계좌로 옮길 수 있습니다.",
+            "전환금액의 10퍼센트까지 추가 세액공제가 적용됩니다."]
+    chs = _chapters(f"{LONG}.")
+    out = repair_long_sentences(chs, "ko", max_chars=60,
+                                llm=lambda p, context="": {"repaired": [good]})
+    for s in split_sentences_ko(out[0]["text"]):
+        assert len(s) <= 60, f"{len(s)}자: {s}"
