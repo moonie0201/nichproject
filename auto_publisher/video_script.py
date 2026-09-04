@@ -797,6 +797,51 @@ def ensure_narrative_beats(chapters: list[dict], topic: str = "", lang: str = "k
     return out
 
 
+def rescale_chapter_times(chapters: list[dict], actual_sec: float) -> list[dict]:
+    """TTS 실제 길이에 맞춰 챕터 시각을 다시 맞춘다.
+
+    retime_chapters 는 _TTS_CHARS_PER_SEC[ko]=4.8 로 시각을 잡는데, 그 값은
+    "쇼츠가 상한을 넘지 않게" 고른 보수적 하한(70편 실측 10퍼센타일)이다.
+    실측 발화는 6.05자/초라 마지막 챕터가 563초로 잡혔지만 실제 영상은
+    532초였다. 예산에는 보수값이 맞고 시각에는 실측이 맞다 — 합성을 마치면
+    진짜 길이를 알 수 있으니 그때 글자 비율로 다시 맞춘다. (2026-09-05)
+    """
+    out = [dict(c) for c in chapters or []]
+    if not out or actual_sec <= 0:
+        for c in out:
+            c["start_sec"] = 0
+        return out
+    lens = [max(len(c.get("text", "")), 1) for c in out]
+    total = sum(lens)
+    acc = 0
+    for c, n in zip(out, lens):
+        c["start_sec"] = int(acc / total * actual_sec)
+        acc += n
+    return out
+
+
+def build_youtube_chapters(chapters: list[dict]) -> str:
+    """설명란에 넣을 유튜브 챕터 목록. 조건을 못 맞추면 빈 문자열.
+
+    유튜브는 00:00 으로 시작하고 3개 이상, 각 구간 10초 이상일 때만 챕터로
+    인식한다. 조건을 못 맞춘 목록을 넣으면 챕터가 안 생기는 게 아니라 그냥
+    타임스탬프 문자열이 설명란에 남는다. (2026-09-05)
+    """
+    marks = [(int(c.get("start_sec", 0)), (c.get("title") or "").strip()) for c in chapters or []]
+    marks = [(t, name) for t, name in marks if name]
+    if len(marks) < 3 or marks[0][0] != 0:
+        return ""
+    if any(b - a < 10 for (a, _), (b, _) in zip(marks, marks[1:])):
+        return ""
+    lines = []
+    for sec, name in marks:
+        h, rem = divmod(sec, 3600)
+        m, sec_ = divmod(rem, 60)
+        stamp = f"{h}:{m:02d}:{sec_:02d}" if h else f"{m:02d}:{sec_:02d}"
+        lines.append(f"{stamp} {name}")
+    return "\n".join(lines)
+
+
 def retime_chapters(chapters: list[dict], lang: str = "ko") -> list[dict]:
     """챕터 start_sec 을 실제 낭독 시간 누적으로 다시 계산한다.
 

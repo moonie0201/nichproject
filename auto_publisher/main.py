@@ -282,6 +282,22 @@ def _validate_video_file(path: str, expected_duration_sec: float,
     }
 
 
+def _long_description(long_script: dict, blog_url: str) -> str:
+    """롱폼 설명란 = 설명 + 유튜브 챕터 + 블로그 링크.
+
+    챕터는 시청 유지율과 미드롤 배치에 직결된다. start_sec 를 대본에 채워두고
+    어디서도 쓰지 않고 있었다. (2026-09-05)
+    """
+    from auto_publisher.video_script import build_youtube_chapters
+
+    parts = [long_script.get("description", "") or ""]
+    chapters = build_youtube_chapters(long_script.get("chapters", []))
+    if chapters:
+        parts.append("챕터\n" + chapters)
+    parts.append(f"원본 블로그: {blog_url}")
+    return "\n\n".join(p for p in parts if p.strip())
+
+
 def _build_longform(slug, blog_md, lang, blog_url, video_data_pack, cache_dir,
                     authoritative_charts, upload, privacy, results) -> dict | None:
     """롱폼 대본·TTS·합성·업로드. 실패하면 None 을 돌려주고 쇼츠는 계속 간다.
@@ -316,6 +332,11 @@ def _build_longform(slug, blog_md, lang, blog_url, video_data_pack, cache_dir,
         _t0 = time.time()
         logger.info(f"[STEP_START] long_tts slug={slug}")
         tts_info = _vt.synthesize_tts_with_srt(long_text, lang, long_mp3, long_srt)
+        # 챕터 시각은 여기서 확정한다. 대본 단계 추정치는 쇼츠 상한을 지키려고
+        # 고른 보수적 발화 속도(4.8자/초)라 실제(6.05자/초)와 어긋난다.
+        long_script["chapters"] = _vs.rescale_chapter_times(
+            long_script.get("chapters", []), tts_info["duration_sec"]
+        )
         logger.info(f"[STEP_END] long_tts took {time.time()-_t0:.1f}s")
 
         # 롱폼 차트: 블로그 실제 차트 우선 + LLM 지정 차트 중 유효한 것만 추가
@@ -378,7 +399,7 @@ def _build_longform(slug, blog_md, lang, blog_url, video_data_pack, cache_dir,
                 up = upload_youtube(
                     video_path=long_mp4,
                     title=long_script["title"],
-                    description=long_script.get("description", "") + f"\n\n원본 블로그: {blog_url}",
+                    description=_long_description(long_script, blog_url),
                     tags=long_script.get("tags", []),
                     is_short=False, privacy=privacy,
                 )
