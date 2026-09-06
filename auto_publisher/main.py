@@ -282,6 +282,69 @@ def _validate_video_file(path: str, expected_duration_sec: float,
     }
 
 
+def _encode_url(url: str) -> str:
+    """한글 경로를 퍼센트 인코딩한다.
+
+    한글 slug 를 그대로 urlopen 에 넘기면 'ascii' codec can't encode 로 죽는다.
+    첫 구현이 이걸 빠뜨려 모든 한글 slug 글을 "죽었다" 고 판정했다 — 사이트
+    글 대부분이 한글 slug 라 채널 업로드가 통째로 막힐 뻔했다. (2026-09-07)
+    """
+    import urllib.parse
+
+    parts = urllib.parse.urlsplit(url)
+    return urllib.parse.urlunsplit((
+        parts.scheme, parts.netloc,
+        urllib.parse.quote(parts.path, safe="/%"),
+        urllib.parse.quote(parts.query, safe="=&%"),
+        parts.fragment,
+    ))
+
+
+def _http_status(url: str, timeout: int) -> int:
+    import urllib.request
+
+    req = urllib.request.Request(_encode_url(url), method="HEAD",
+                                 headers={"User-Agent": "investiqs-publisher"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.status
+
+
+def blog_url_is_live(url: str, timeout: int = 10) -> bool:
+    """원본 글이 실제로 사이트에 있는지 확인한다.
+
+    실측(2026-09-05): ISA 60일 글은 애드센스 심사용 overlay 의 제외 목록에
+    들어 있어 사이트에 없었다. 그런데 영상 파이프라인은 그 글로 롱폼을 만들어
+    공개 발행했고 설명란이 404 를 가리켰다. 아무도 링크를 확인하지 않았다.
+
+    이 검사 하나가 "사이트에서 제외된 글" 도 함께 막는다 — 제외된 글도 결국
+    404 다. 네트워크 오류는 살아있지 않은 쪽으로 판정한다. 안 올리면 다음
+    실행에서 다시 시도하면 되지만, 잘못 올리면 공개된다.
+    """
+    if not url:
+        return False
+    try:
+        return _http_status(url, timeout) == 200
+    except Exception as exc:
+        logger.warning("블로그 URL 확인 실패 (%s): %s", url, exc)
+        return False
+
+
+def should_upload(upload: bool, blog_url: str, results: dict) -> bool:
+    """업로드해도 되는지. 원본 글이 404 면 올리지 않는다.
+
+    한 번 확인한 결과는 results 에 캐시한다 — 롱폼과 쇼츠가 각각 부른다.
+    """
+    if not upload:
+        return False
+    if "_url_live" not in results:
+        results["_url_live"] = blog_url_is_live(blog_url)
+        if not results["_url_live"]:
+            reason = f"원본 글이 열리지 않는다({blog_url}) — 404 를 가리키는 영상은 올리지 않는다"
+            logger.error(reason)
+            results["upload_skipped"] = reason
+    return results["_url_live"]
+
+
 def _long_description(long_script: dict, blog_url: str) -> str:
     """롱폼 설명란 = 설명 + 유튜브 챕터 + 블로그 링크.
 
@@ -404,8 +467,8 @@ def _build_longform(slug, blog_md, lang, blog_url, video_data_pack, cache_dir,
         results["long_duration_sec"] = tts_info["duration_sec"]
         results["long_video_quality"] = vq
 
-        # 업로드
-        if upload:
+        # 업로드 — 원본 글이 살아있을 때만. 404 를 가리키는 영상은 올리지 않는다.
+        if should_upload(upload, blog_url, results):
             try:
                 from auto_publisher.video_uploader import upload_youtube
                 _t0 = time.time()
@@ -598,7 +661,7 @@ def do_make_video(slug: str, lang: str = "ko",
         results["short_mp4"] = str(short_mp4)
         results["short_duration_sec"] = tts_info_s["duration_sec"]
         results["short_video_quality"] = vq_s
-        if upload:
+        if should_upload(upload, blog_url, results):
             try:
                 from auto_publisher.video_uploader import upload_youtube
                 _t0 = time.time()
@@ -665,6 +728,10 @@ def do_make_video(slug: str, lang: str = "ko",
         long_url_final = results.get("long_youtube", {}).get("url", "")
         short_url_final = results.get("short_youtube", {}).get("url", "")
         msg = f"📺 롱폼: {long_url_final or '업로드 X'}\n📱 쇼츠: {short_url_final or '업로드 X'}"
+        # "업로드 X" 만 보내면 왜 안 올라갔는지 알 수 없어 며칠씩 지나간다.
+        for _key, _label in (("upload_skipped", "⚠️ 업로드 보류"), ("long_error", "⚠️ 롱폼 실패")):
+            if results.get(_key):
+                msg += f"\n{_label}: {results[_key]}"
         notify_discord(
             title=f"[YouTube] {long_script['title'][:60]}",
             url=long_url_final or blog_url,
