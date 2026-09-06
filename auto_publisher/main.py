@@ -287,14 +287,28 @@ def _long_description(long_script: dict, blog_url: str) -> str:
 
     챕터는 시청 유지율과 미드롤 배치에 직결된다. start_sec 를 대본에 채워두고
     어디서도 쓰지 않고 있었다. (2026-09-05)
+
+    LLM 이 쓴 설명문의 URL 은 믿지 않는다. 실측(2026-09-05)에서 존재하지 않는
+    https://investiqs.net/ko/study/test/ (HTTP 404) 가 공개 발행됐다. 직접
+    원인은 테스트가 프로덕션 script_cache 를 덮은 것이었지만, 아무도 URL 을
+    검증하지 않았다는 게 진짜 문제다. 오염이 없었어도 LLM 이 URL 을 지어내면
+    그대로 나간다. 진짜 블로그 주소가 아닌 링크는 지운다.
     """
+    import re as _re
+
     from auto_publisher.video_script import build_youtube_chapters
 
-    parts = [long_script.get("description", "") or ""]
+    desc = long_script.get("description", "") or ""
+    desc = _re.sub(r"https?://\S+", lambda m: blog_url if m.group().rstrip(".,)") == blog_url else "", desc)
+    # 링크만 있던 줄이 빈 줄로 남는다 — 빈 줄 세 개 이상은 하나로 줄인다.
+    desc = _re.sub(r"\n[ \t]*\n[ \t]*\n+", "\n\n", desc).strip()
+
+    parts = [desc]
     chapters = build_youtube_chapters(long_script.get("chapters", []))
     if chapters:
         parts.append("챕터\n" + chapters)
-    parts.append(f"원본 블로그: {blog_url}")
+    if blog_url not in desc:
+        parts.append(f"원본 블로그: {blog_url}")
     return "\n\n".join(p for p in parts if p.strip())
 
 
