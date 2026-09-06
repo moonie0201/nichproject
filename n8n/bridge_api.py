@@ -650,14 +650,22 @@ def run_shorts_auto_latest(lang: str = "ko", privacy: str = "public", dry_run: b
     video_cache = WORKSPACE / ".omc" / "video_cache"
     done = list_videoed_slugs(video_cache)
 
+    # 사이트에 살아있는 글만 소재로 쓴다. 심사 모드가 영상 경로를 통과시키는
+    # 근거가 바로 이것인데(2026-08-28), 정작 강제되지 않아 overlay 제외 목록에
+    # 든 글로 영상이 만들어져 404 를 가리킨 채 공개 발행됐다. (2026-09-07)
+    from auto_publisher.main import blog_url_is_live
+
     target = find_latest_publishable_slug(
-        content_root=content_root, lang=lang, already_done_slugs=done
+        content_root=content_root, lang=lang, already_done_slugs=done,
+        is_live=lambda slug, section, lang: blog_url_is_live(
+            f"https://investiqs.net/{lang}/{section}/{slug}/"
+        ),
     )
     if not target:
         return {
             "success": True,
             "skipped": True,
-            "reason": "no_publishable_slug",
+            "reason": "no_publishable_slug (사이트에 살아있는 미영상화 글 없음)",
             "lang": lang,
             "already_done_count": len(done),
         }
