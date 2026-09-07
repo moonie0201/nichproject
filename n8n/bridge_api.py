@@ -40,6 +40,23 @@ from auto_publisher.dynamic_topics import inject_dynamic_topics
 from auto_publisher.config import SUPPORTED_LANGUAGES
 
 
+def _truthy(value) -> bool:
+    """dry_run / force / deep 같은 불린 파라미터 판정.
+
+    실측(2026-09-07): {"dry_run": true} 로 호출했는데 영상 2편이 실제로 공개
+    업로드됐다. 옛 판정이 `_truthy(params.get("dry_run"))` 라
+    JSON 의 true(파이썬 True)가 튜플에 없어 False 가 됐다. 조용한 강제 변환의
+    기본값이 "진짜로 발행" 쪽이라 사고가 됐다. 같은 패턴이 9곳에 있었다.
+    """
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value != 0
+    if isinstance(value, str):
+        return value.strip().lower() in ("true", "1", "yes", "on")
+    return False
+
+
 ADSENSE_REVIEW_FLAG = NICHPROJECT / ".adsense_review"
 
 
@@ -1568,7 +1585,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/health":
-            if params.get("deep") in ("true", "1", "yes"):
+            if _truthy(params.get("deep")):
                 self._respond(200, deep_health())
             else:
                 tiktok_warn = False
@@ -1594,7 +1611,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return
         if path == "/publish":
             try:
-                if params.get("dry_run") in ("true", "1", "yes"):
+                if _truthy(params.get("dry_run")):
                     self._respond(200, {"success": True, "dry_run": True, "endpoint": "/publish"})
                     return
                 lang = params.get("lang", "ko")
@@ -1622,8 +1639,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return
         if path == "/publish-us-market-wrap":
             try:
-                dry_run = params.get("dry_run") in ("true", "1", "yes")
-                force = params.get("force") in ("true", "1", "yes")
+                dry_run = _truthy(params.get("dry_run"))
+                force = _truthy(params.get("force"))
                 lang = params.get("lang", "ko")
                 self._respond(200, run_publish_us_market_wrap(dry_run=dry_run, force=force, lang=lang))
             except Exception as e:
@@ -1631,8 +1648,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
             return
         if path == "/publish-us-market-intraday":
             try:
-                dry_run = params.get("dry_run") in ("true", "1", "yes")
-                force = params.get("force") in ("true", "1", "yes")
+                dry_run = _truthy(params.get("dry_run"))
+                force = _truthy(params.get("force"))
                 lang = params.get("lang", "ko")
                 self._respond(200, run_publish_us_market_intraday(dry_run=dry_run, force=force, lang=lang))
             except Exception as e:
@@ -1642,15 +1659,15 @@ class BridgeHandler(BaseHTTPRequestHandler):
             try:
                 lang = params.get("lang", "ko")
                 privacy = params.get("privacy", "public")
-                dry_run = params.get("dry_run") in ("true", "1", "yes")
+                dry_run = _truthy(params.get("dry_run"))
                 self._respond(200, run_shorts_auto_latest(lang=lang, privacy=privacy, dry_run=dry_run))
             except Exception as e:
                 self._respond(500, {"success": False, "error": str(e)})
             return
         if path == "/publish-us-market-weekly":
             try:
-                dry_run = params.get("dry_run") in ("true", "1", "yes")
-                force = params.get("force") in ("true", "1", "yes")
+                dry_run = _truthy(params.get("dry_run"))
+                force = _truthy(params.get("force"))
                 lang = params.get("lang", "ko")
                 self._respond(200, run_publish_us_market_weekly(dry_run=dry_run, force=force, lang=lang))
             except Exception as e:
