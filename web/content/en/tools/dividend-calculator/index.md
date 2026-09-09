@@ -18,7 +18,7 @@ tickers: [SCHD, JEPI, VYM, JEPQ, QYLD]
 
 ## Pick a ticker and project the income
 
-Switching the ticker above swaps in that fund's distribution yield. Enter principal, holding period, dividend growth rate and whether you reinvest, and the calculator returns annual income, cumulative distributions and ending balance.
+Switching the ticker above swaps in that fund's name, expense ratio and issuer link. This site does not supply the yield — look it up on the issuer page and type it in. Enter principal, holding period, dividend growth rate and whether you reinvest, and the calculator returns annual income, cumulative distributions and ending balance.
 
 ## The five funds pay you in different ways
 
@@ -66,7 +66,7 @@ Check these assumptions before trusting the output.
 - **Fixed exchange rate.** Non-USD display uses the rate at data time and ignores currency moves.
 - **Constant dividend growth.** Real distributions can be cut. Option-premium products in particular swing with the volatility regime.
 - **No price movement.** The ending balance reflects reinvested distributions only, not capital gains or losses.
-- **Figures are periodically refreshed reference values, not real time.**
+- **The yield is a figure you enter.** This site publishes no yield or return data; only the expense ratio is carried here, from issuer disclosures, maintained by hand.
 
 ## Related tools
 

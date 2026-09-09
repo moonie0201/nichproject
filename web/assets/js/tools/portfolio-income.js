@@ -43,7 +43,7 @@
     }).join("");
   }
 
-  function buildRow(ticker, amountUsd) {
+  function buildRow(ticker, amountUsd, yieldPct) {
     var div = document.createElement("div");
     div.className = "iq-tool__grid iq-pi-row";
     div.style.cssText = "align-items:center;gap:0.5rem;margin-bottom:0.5rem";
@@ -56,6 +56,12 @@
         '<label>' + (root.getAttribute("data-lbl-amount") || "Amount (USD)") + '</label>' +
         '<input type="number" class="pi-amount" min="0" step="1000" value="' + (amountUsd || 0) + '">' +
       '</div>' +
+      /* 배당률은 행마다 사용자가 넣는다 — 예전에는 Yahoo 에서 긁은 값을 썼다. */
+      '<div class="iq-field" style="flex:1">' +
+        '<label>' + (root.getAttribute("data-lbl-yield") || "Yield (%/yr)") + '</label>' +
+        '<input type="number" class="pi-yield" min="0" max="30" step="0.01" placeholder="0.00" value="' +
+          (yieldPct === undefined || yieldPct === null || yieldPct === "" ? "" : yieldPct) + '">' +
+      '</div>' +
       '<div class="iq-field" style="flex:0 0 auto;padding-top:1.4rem">' +
         '<button type="button" class="iq-btn iq-btn--ghost pi-remove" style="padding:0.3rem 0.7rem">' + lblRemove + '</button>' +
       '</div>';
@@ -67,20 +73,23 @@
     });
     div.querySelector(".pi-ticker").addEventListener("change", renderIfVisible);
     div.querySelector(".pi-amount").addEventListener("input", renderIfVisible);
+    div.querySelector(".pi-yield").addEventListener("input", renderIfVisible);
     return div;
   }
 
-  function addRow(ticker, amountUsd) {
-    elRowsContainer.appendChild(buildRow(ticker, amountUsd));
+  function addRow(ticker, amountUsd, yieldPct) {
+    elRowsContainer.appendChild(buildRow(ticker, amountUsd, yieldPct));
   }
 
   function getPositions() {
     var rows = elRowsContainer.querySelectorAll(".iq-pi-row");
     var positions = [];
     rows.forEach(function (row) {
+      var yEl = row.querySelector(".pi-yield");
       positions.push({
         ticker: row.querySelector(".pi-ticker").value || "",
-        amountUsd: IQ.num(row.querySelector(".pi-amount").value, 0)
+        amountUsd: IQ.num(row.querySelector(".pi-amount").value, 0),
+        yieldPct: yEl && yEl.value !== "" ? IQ.num(yEl.value, 0) : null
       });
     });
     return positions;
@@ -98,8 +107,28 @@
     /* 데이터가 없으면 숫자를 지어내지 않는다. */
     if (!hasTickerData) { elResult.hidden = true; return; }
     var s = currentState();
+    /* 금액이 있는 행은 배당률이 있어야 계산한다. 빈칸을 0 으로 밀면
+       가중 배당률이 실제보다 낮게 나오는데, 그게 답처럼 보인다. */
+    var incomplete = s.rows.some(function (r) {
+      return r.amountUsd > 0 && !(r.yieldPct > 0);
+    });
+    if (incomplete || !s.rows.some(function (r) { return r.amountUsd > 0; })) {
+      elResult.hidden = true;
+      return;
+    }
     var cur = IQ.safeCurrency(s.c || "USD", fxRates);
-    var result = IQ.portfolioIncome({ positions: s.rows, tickerData: tickerData });
+    /* 보수는 발행사 공시값, 배당률은 입력값을 티커별로 모아 넘긴다.
+       ponytail: 같은 티커를 두 행에 넣으면 뒤 행의 배당률이 이긴다.
+       행별 배당률이 필요해지면 calc-core 가 positions 를 직접 받게 바꾼다. */
+    var td = {};
+    s.rows.forEach(function (r) {
+      if (!r.ticker) return;
+      td[r.ticker] = {
+        yield_pct: r.yieldPct || 0,
+        expense_ratio_pct: (tickerData[r.ticker] || {}).expense_ratio_pct || 0
+      };
+    });
+    var result = IQ.portfolioIncome({ positions: s.rows, tickerData: td });
     var fmt = function (usd) { return IQ.formatMoney(IQ.convert(usd, cur, fxRates), cur); };
     var fmtPct = function (p) { return (isFinite(p) ? p.toFixed(2) : "0.00") + "%"; };
 
@@ -129,7 +158,7 @@
     if (!s) return;
     if (s.rows && Array.isArray(s.rows) && s.rows.length) {
       elRowsContainer.innerHTML = "";
-      s.rows.forEach(function (r) { addRow(r.ticker, r.amountUsd); });
+      s.rows.forEach(function (r) { addRow(r.ticker, r.amountUsd, r.yieldPct); });
     }
     if (s.c) elCurrency.value = s.c;
   }
@@ -163,7 +192,7 @@
       var parsed = JSON.parse(urlParams.rows);
       if (parsed && parsed.length) {
         elRowsContainer.innerHTML = "";
-        parsed.forEach(function (r) { addRow(r.ticker, r.amountUsd); });
+        parsed.forEach(function (r) { addRow(r.ticker, r.amountUsd, r.yieldPct); });
       }
     } catch (e) {}
     if (urlParams.c) elCurrency.value = urlParams.c;

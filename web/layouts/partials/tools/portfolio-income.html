@@ -12,7 +12,13 @@
      data-currency="{{ $defCur }}"
      data-copied-msg="{{ i18n "calc_share_copied" }}"
      data-lbl-add="{{ i18n "pf_add_row" }}"
-     data-lbl-remove="{{ i18n "pf_remove" }}">
+     data-lbl-remove="{{ i18n "pf_remove" }}"
+     data-lbl-ticker="{{ i18n "pf_ticker" }}"
+     data-lbl-amount="{{ i18n "pf_amount" }}"
+     data-lbl-yield="{{ i18n "calc_yield_input" }}">
+
+  {{- /* 배당률은 싣지 않는다 — 사용자가 발행사 페이지 값을 행마다 넣는다. */ -}}
+  <p class="iq-note">{{ i18n "calc_yield_hint" }}</p>
 
   {{- /* 티커 데이터를 못 불러오면 여기에 알리고 계산을 막는다. 예전에는
        하드코딩된 티커 이름만 남아 모든 배당률이 0% 로 계산됐다 — 데이터

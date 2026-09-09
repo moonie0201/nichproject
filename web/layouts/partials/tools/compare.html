@@ -15,8 +15,6 @@
 <div id="iq-compare" class="iq-tool"
      data-ticker-a="{{ $tickerA }}"
      data-ticker-b="{{ $tickerB }}"
-     data-yield-a="{{ with $tA }}{{ .yield_pct }}{{ else }}0{{ end }}"
-     data-yield-b="{{ with $tB }}{{ .yield_pct }}{{ else }}0{{ end }}"
      data-fee-a="{{ with $tA }}{{ .expense_ratio_pct }}{{ else }}0{{ end }}"
      data-fee-b="{{ with $tB }}{{ .expense_ratio_pct }}{{ else }}0{{ end }}"
      data-currency="{{ $defCur }}"
@@ -27,7 +25,7 @@
   {{- $choices := .Params.tickers_all -}}
   {{- if $choices }}
   {{- $m := dict -}}
-  {{- range $choices }}{{ $m = merge $m (dict . (index $data.tickers .)) }}{{ end -}}
+  {{- range $choices }}{{ $m = merge $m (dict . (merge (index $data.tickers .) (dict "issuer_url" (index $data.source_urls .)))) }}{{ end -}}
   <script type="application/json" id="iq-cmp-data">{{ $m | jsonify | safeJS }}</script>
   <div class="iq-tool__grid">
     <div class="iq-field">
@@ -60,25 +58,17 @@
         </tr>
       </thead>
       <tbody id="iq-cmp-tbody">
-        <tr>
-          <td>{{ i18n "metric_yield" }}</td>
-          <td data-m="yield_pct" data-side="a">{{ with $tA }}{{ .yield_pct }}%{{ else }}–{{ end }}</td>
-          <td data-m="yield_pct" data-side="b">{{ with $tB }}{{ .yield_pct }}%{{ else }}–{{ end }}</td>
-        </tr>
+        {{- /* 배당률·1년·5년 수익률 행은 없앴다. Yahoo 유래 데이터라
+               재배포할 수 없고, 배당률은 아래에서 사용자가 직접 넣는다. */ -}}
         <tr>
           <td>{{ i18n "metric_expense" }}</td>
           <td data-m="expense_ratio_pct" data-side="a">{{ with $tA }}{{ .expense_ratio_pct }}%{{ else }}–{{ end }}</td>
           <td data-m="expense_ratio_pct" data-side="b">{{ with $tB }}{{ .expense_ratio_pct }}%{{ else }}–{{ end }}</td>
         </tr>
         <tr>
-          <td>{{ i18n "metric_1y" }}</td>
-          <td data-m="return_1y_pct" data-side="a">{{ with $tA }}{{ if .return_1y_pct }}{{ .return_1y_pct }}%{{ else }}–{{ end }}{{ else }}–{{ end }}</td>
-          <td data-m="return_1y_pct" data-side="b">{{ with $tB }}{{ if .return_1y_pct }}{{ .return_1y_pct }}%{{ else }}–{{ end }}{{ else }}–{{ end }}</td>
-        </tr>
-        <tr>
-          <td>{{ i18n "metric_5y" }}</td>
-          <td data-m="return_5y_total_pct" data-side="a">{{ with $tA }}{{ if .return_5y_total_pct }}{{ .return_5y_total_pct }}%{{ else }}–{{ end }}{{ else }}–{{ end }}</td>
-          <td data-m="return_5y_total_pct" data-side="b">{{ with $tB }}{{ if .return_5y_total_pct }}{{ .return_5y_total_pct }}%{{ else }}–{{ end }}{{ else }}–{{ end }}</td>
+          <td>{{ i18n "calc_yield_source" }}</td>
+          <td data-m="issuer_url" data-side="a">{{ with index $data.source_urls $tickerA }}<a href="{{ . }}" rel="nofollow noopener" target="_blank">{{ $tickerA }}</a>{{ else }}–{{ end }}</td>
+          <td data-m="issuer_url" data-side="b">{{ with index $data.source_urls $tickerB }}<a href="{{ . }}" rel="nofollow noopener" target="_blank">{{ $tickerB }}</a>{{ else }}–{{ end }}</td>
         </tr>
         <tr>
           <td>{{ i18n "metric_risk" }}</td>
@@ -101,6 +91,16 @@
       <input type="number" id="iq-cmp-amount" min="0" step="1000" value="10000">
     </div>
     <div class="iq-field">
+      <label for="iq-cmp-yield-a">A — {{ i18n "calc_yield_input" }}</label>
+      <input type="number" id="iq-cmp-yield-a" min="0" max="30" step="0.01" required
+             placeholder="0.00" aria-describedby="iq-cmp-yield-hint">
+    </div>
+    <div class="iq-field">
+      <label for="iq-cmp-yield-b">B — {{ i18n "calc_yield_input" }}</label>
+      <input type="number" id="iq-cmp-yield-b" min="0" max="30" step="0.01" required
+             placeholder="0.00" aria-describedby="iq-cmp-yield-hint">
+    </div>
+    <div class="iq-field">
       <label for="iq-cmp-currency">{{ i18n "calc_currency" }}</label>
       <select id="iq-cmp-currency">
         <option value="USD">USD ($)</option>
@@ -110,6 +110,8 @@
       </select>
     </div>
   </div>
+
+  <p id="iq-cmp-yield-hint" class="iq-note">{{ i18n "calc_yield_hint" }}</p>
 
   <div class="iq-tool__actions">
     <button type="button" id="iq-cmp-calc" class="iq-btn">{{ i18n "calc_button" }}</button>

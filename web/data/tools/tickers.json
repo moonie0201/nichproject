@@ -1,72 +1,58 @@
 {
-  "data_as_of": "2026-09-02",
-  "source": "Yahoo Finance (via yfinance), 가공된 참고용 시드 데이터",
-  "note": "배당률·보수·수익률은 각 ETF 발행사 공식 자료 기준입니다. 실시간 시세가 아니며 기준일은 data_as_of 를 확인하세요. 투자 결정 전 발행사 공식 자료를 확인하시기 바랍니다.",
+  "data_as_of": "2026-09-10",
+  "source": "각 ETF 발행사 공시 (아래 source_urls 참조), 수동 갱신",
+  "note": "운용보수는 발행사 공시값이며 사람이 손으로 갱신합니다. 배당률·분배율·수익률 데이터는 제공하지 않습니다 — 계산기에서 발행사 페이지의 값을 직접 입력하세요. 실시간 시세가 아닙니다.",
   "tickers": {
     "SCHD": {
       "name": "Schwab U.S. Dividend Equity ETF",
-      "yield_pct": 3.01,
       "expense_ratio_pct": 0.06,
-      "return_1y_pct": 28.6,
-      "return_5y_total_pct": 53.4,
       "category": "Large Value",
       "risk_note": "배당 성장 중심, 경기방어 섹터 비중 높음"
     },
     "JEPI": {
       "name": "JPMorgan Equity Premium Income ETF",
-      "yield_pct": 8.69,
       "expense_ratio_pct": 0.35,
-      "return_1y_pct": 7.8,
-      "return_5y_total_pct": 39.4,
       "category": "Derivative Income",
       "risk_note": "커버드콜 전략 — 고배당이나 상승장 수익 제한"
     },
     "VYM": {
       "name": "Vanguard High Dividend Yield Index Fund ETF",
-      "yield_pct": 2.22,
       "expense_ratio_pct": 0.04,
-      "return_1y_pct": 23.3,
-      "return_5y_total_pct": 75.0,
       "category": "Large Value",
       "risk_note": "저보수 광범위 고배당, 분산 우수"
     },
     "JEPQ": {
       "name": "JPMorgan Nasdaq Equity Premium Income ETF",
-      "yield_pct": 12.22,
       "expense_ratio_pct": 0.35,
-      "return_1y_pct": 23.8,
-      "return_5y_total_pct": 105.6,
       "category": "Derivative Income",
       "risk_note": "나스닥 커버드콜 — 변동성 큼, 2022년 설정으로 장기 이력 짧음(확인 필요)"
     },
     "QYLD": {
       "name": "Global X NASDAQ 100 Covered Call ETF",
-      "yield_pct": 11.7,
       "expense_ratio_pct": 0.6,
-      "return_1y_pct": 22.0,
-      "return_5y_total_pct": 47.3,
       "category": "Derivative Income",
       "risk_note": "전량 커버드콜 — 분배율 높으나 원금 성장 제한적, 보수 높음"
     },
     "VOO": {
       "name": "Vanguard S&P 500 ETF",
-      "yield_pct": 1.05,
       "expense_ratio_pct": 0.03,
-      "return_1y_pct": null,
-      "return_5y_total_pct": null,
       "category": "Large Blend",
       "risk_note": "S&P500 추종 — 배당 낮으나 성장 중심"
     },
     "SPY": {
       "name": "SPDR S&P 500 ETF Trust",
-      "yield_pct": 0.99,
       "expense_ratio_pct": 0.0945,
-      "return_1y_pct": null,
-      "return_5y_total_pct": null,
       "category": "Large Blend",
       "risk_note": "S&P500 추종 — 거래량 최대, 보수는 VOO보다 높음"
     }
   },
-  "yield_metric": "trailing_12m_distribution_rate",
-  "yield_metric_note": "12개월 실적 분배율 = 최근 365일 분배금 합계 ÷ 최근 종가. 상품마다 정의가 다른 '배당수익률' 대신 모든 티커에 같은 식을 적용했습니다."
+  "source_urls": {
+    "SCHD": "https://www.schwabassetmanagement.com/products/schd",
+    "JEPI": "https://am.jpmorgan.com/us/en/asset-management/adv/products/jpmorgan-equity-premium-income-etf-etf-shares-46641q332",
+    "JEPQ": "https://am.jpmorgan.com/us/en/asset-management/adv/products/jpmorgan-nasdaq-equity-premium-income-etf-etf-shares-46641q696",
+    "VYM": "https://investor.vanguard.com/investment-products/etfs/profile/vym",
+    "VOO": "https://investor.vanguard.com/investment-products/etfs/profile/voo",
+    "QYLD": "https://www.globalxetfs.com/funds/qyld/",
+    "SPY": "https://www.ssga.com/us/en/intermediary/etfs/spdr-sp-500-etf-trust-spy"
+  }
 }

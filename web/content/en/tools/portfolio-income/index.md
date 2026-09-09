@@ -1,6 +1,6 @@
 ---
 title: "Portfolio Income Calculator — Estimate Blended Dividend Yield"
-description: "Select dividend ETFs and investment amounts to estimate your total annual dividend income, monthly payout, blended yield, and weighted expense ratio."
+description: "Select dividend ETFs, enter amounts and yields, and estimate your total annual dividend income, monthly payout, blended yield, and weighted expense ratio."
 date: 2026-06-14T00:00:00+00:00
 lastmod: 2026-06-14T00:00:00+00:00
 draft: false
@@ -19,7 +19,7 @@ When you hold multiple dividend ETFs, each with a different yield and expense ra
 
 ## How to use this calculator
 
-Choose a ticker from the dropdown, enter the amount invested, and add as many positions as you like. The calculator shows your total annual and monthly dividend estimate, the weighted average yield, and the weighted average expense ratio across your whole portfolio. Use it alongside the rebalancing tool to plan both your allocation and your expected income at the same time.
+Choose a ticker from the dropdown, enter the amount invested and that fund's yield, and add as many positions as you like. This site does not supply yields — take each one from the issuer page. The calculator shows your total annual and monthly dividend estimate, the weighted average yield, and the weighted average expense ratio across your whole portfolio. Use it alongside the rebalancing tool to plan both your allocation and your expected income at the same time.
 
 ## Related tools
 

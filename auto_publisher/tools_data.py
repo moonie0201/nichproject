@@ -4,18 +4,20 @@ tools_data.py — InvestIQs 인터랙티브 도구(계산기) 데이터 갱신 +
 
 기능:
   1. refresh-fx     : ECB 공표 환율(Frankfurter) → fx.json. 자동화 대상.
-  2. update-tickers : 발행사 공식 수치를 대화형으로 입력 → tickers.json. 월 1회.
-  3. check          : data_as_of 신선도 확인. 오래되면 종료코드 1.
+  2. update-tickers : 발행사 공시 운용보수를 대화형으로 입력 → tickers.json.
+  3. check          : fx.json 신선도 확인. 오래되면 종료코드 1.
   4. generate       : tickers.json + 언어별 템플릿 → 계산기 페이지 양산
 
 데이터 출처 원칙:
   - 환율: ECB 공표 참조환율. 공공 데이터라 출처 표시로 재배포 가능.
-  - ETF 배당률·보수·수익률: 각 발행사 공식 자료. 상품 정보라 거래소 시세와
-    라이선스 사슬이 다르다.
+  - ETF 운용보수: 각 발행사 공시값. 사람이 손으로 넣는다(ISSUER_URLS).
+  - 배당률·수익률은 아예 공급하지 않는다. 계산기에서 사용자가 발행사
+    페이지를 보고 직접 넣는다.
   - 증권사 오픈API(토스·한국투자 등)는 쓰지 않는다. 약관이 "본인의 매매
     목적에 한하며 제3자 제공·배포·상업적 활용 금지"를 명시한다.
   - yfinance(Yahoo 스크래핑)도 쓰지 않는다. 비공식이라 재배포 금지 소지가
-    있고 예고 없이 깨진다.
+    있고 예고 없이 깨진다. 예전에는 이걸로 배당률·수익률을 받아 배포했다 —
+    파일에는 "발행사 공식 자료 기준" 이라 적어 두고서.
 
 AdSense 안전 원칙:
   - 실시간 시세 X. 주기 시드를 에디토리얼+계산기로 감쌈.
@@ -325,10 +327,7 @@ def _atomic_write_json(path, obj):
 # 값이 이 범위를 벗어나면 소스가 이상한 것이다. 조용히 받아쓰면 화면에
 # 말도 안 되는 숫자가 뜬다 — 기존 값을 유지하고 경고한다.
 SANITY = {
-    "yield_pct": (0.0, 25.0),
     "expense_ratio_pct": (0.0, 3.0),
-    "return_1y_pct": (-95.0, 300.0),
-    "return_5y_total_pct": (-95.0, 2000.0),
 }
 
 # ECB(Frankfurter) 가 고시하는 통화만 쓴다. VND 는 ECB 대상이 아니라 뺐고,
@@ -408,11 +407,19 @@ def refresh_fx():
     return True
 
 
-# 발행사 공식 페이지. 배당률·보수는 여기가 1차 출처다.
+# 발행사 공식 페이지. 운용보수는 여기가 1차 출처다.
 # 자동 수집하지 않는 이유: 전부 JS 렌더링 SPA 라 HTML 에 숫자가 없고,
 # Schwab 은 봇 자체를 차단한다. headless 브라우저로 긁는 것은 유지보수
-# 부담이 크고 차단을 우회하는 성격이라 하지 않는다. 월 1회 7개 값이라
-# 사람이 넣는 편이 싸고 안전하다.
+# 부담이 크고 차단을 우회하는 성격이라 하지 않는다. 보수는 몇 년에 한 번
+# 바뀌는 값이라 사람이 넣는 편이 싸고 안전하다.
+# 계산기 화면에도 이 링크를 띄운다 — 배당률은 사용자가 여기서 보고 넣는다.
+TICKERS_SOURCE = "각 ETF 발행사 공시 (아래 source_urls 참조), 수동 갱신"
+TICKERS_NOTE = (
+    "운용보수는 발행사 공시값이며 사람이 손으로 갱신합니다. "
+    "배당률·분배율·수익률 데이터는 제공하지 않습니다 — 계산기에서 "
+    "발행사 페이지의 값을 직접 입력하세요. 실시간 시세가 아닙니다."
+)
+
 ISSUER_URLS = {
     "SCHD": "https://www.schwabassetmanagement.com/products/schd",
     "JEPI": "https://am.jpmorgan.com/us/en/asset-management/adv/products/jpmorgan-equity-premium-income-etf-etf-shares-46641q332",
@@ -424,92 +431,10 @@ ISSUER_URLS = {
 }
 
 
-def refresh_yields(drift_warn_pct=40.0):
-    """12개월 실적 분배율을 직접 계산해 갱신한다.
+def update_tickers(fields=("expense_ratio_pct",)):
+    """발행사 공시 운용보수를 대화형으로 받아 갱신한다.
 
-    왜 발행사가 표기하는 "배당수익률" 을 그대로 쓰지 않는가:
-      상품마다 같은 이름이 다른 지표를 가리킨다. QYLD 는 30일 SEC 수익률이
-      0.02% 인데 분배율은 12.25% 다 — 600배 차이다. 커버드콜은 옵션 프리미엄이
-      SEC 공식에서 소득으로 잡히지 않기 때문이다. 어느 쪽을 쓰든 다른 상품과
-      나란히 놓으면 비교가 성립하지 않는다.
-
-      그래서 모든 티커에 같은 정의를 적용한다.
-          12개월 실적 분배율 = (최근 365일 분배금 합계) / (최근 종가) x 100
-      "지난 1년간 실제로 얼마를 받았나" 라서 계산기 목적(수령액 추정)에 맞고,
-      상품 간 비교가 성립한다. 발행사 공시와 교차 검증도 된다
-      (QYLD 자체계산 11.70% vs Global X 공시 12.25%).
-
-    원자료는 분배금 지급액과 종가다. 지급액·종가 같은 사실은 저작권 대상이
-    아니지만 Yahoo 약관은 재배포를 제한하므로, 우리가 게시하는 것은 원자료가
-    아니라 위 식으로 계산한 파생 지표이고 계산식을 methodology 에 공개한다.
-    트래픽이 붙으면 재배포 허용 유료 API 로 원자료만 바꿔 끼우면 된다.
-
-    반환: True(갱신됨) / False(실패 — 기존 값 유지)
-    """
-    import datetime
-
-    try:
-        import yfinance as yf
-    except ImportError:
-        print("  yields: yfinance 가 없다 — 건너뛴다")
-        return False
-
-    data = _load_tickers()
-    cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=365)
-    changed, failed, warnings = [], [], []
-
-    for tk, meta in data["tickers"].items():
-        try:
-            t = yf.Ticker(tk)
-            divs = t.dividends
-            divs = divs[divs.index >= cutoff]
-            px = t.history(period="5d")["Close"].dropna()
-            if not len(px) or not len(divs):
-                failed.append(f"{tk}(자료 없음)")
-                continue
-            rate = round(float(divs.sum()) / float(px.iloc[-1]) * 100, 2)
-        except Exception as e:
-            failed.append(f"{tk}({str(e)[:40]})")
-            continue
-
-        if not _sane("yield_pct", rate):
-            lo, hi = SANITY["yield_pct"]
-            failed.append(f"{tk}(범위 {lo}~{hi} 밖: {rate})")
-            continue
-
-        old = meta.get("yield_pct")
-        if old == rate:
-            continue
-        # 큰 변동은 소스가 이상해졌을 수도, 실제 변화일 수도 있다. 적용하되 알린다.
-        if isinstance(old, (int, float)) and old > 0:
-            drift = abs(rate - old) / old * 100
-            if drift >= drift_warn_pct:
-                warnings.append(f"{tk} {old}% → {rate}% ({drift:.0f}% 변동)")
-        meta["yield_pct"] = rate
-        changed.append(f"{tk} {old} → {rate}")
-
-    if failed:
-        print("  yields 실패(기존 값 유지): " + ", ".join(failed))
-    # 전부 실패했으면 아무것도 쓰지 않는다 — 날짜만 새로 찍히면 최신인 척한다.
-    if not changed:
-        print("  yields: 바뀐 값 없음 — data_as_of 유지")
-        return False
-
-    data["data_as_of"] = datetime.date.today().isoformat()
-    data["yield_metric"] = "trailing_12m_distribution_rate"
-    data["yield_metric_note"] = (
-        "12개월 실적 분배율 = 최근 365일 분배금 합계 ÷ 최근 종가. "
-        "상품마다 정의가 다른 '배당수익률' 대신 모든 티커에 같은 식을 적용했습니다."
-    )
-    _atomic_write_json(DATA_DIR / "tickers.json", data)
-    print("  yields 갱신: " + ", ".join(changed))
-    if warnings:
-        print("  큰 변동 확인 필요: " + "; ".join(warnings))
-    return True
-
-
-def update_tickers(fields=("yield_pct",)):
-    """발행사 공식 수치를 대화형으로 받아 갱신한다.
+    배당률·수익률은 여기서 받지 않는다 — 배포하지 않기 때문이다.
 
     비워 두고 엔터를 치면 그 값은 건드리지 않는다. 범위를 벗어난 값은
     거부한다. 하나라도 바뀐 경우에만 data_as_of 를 갱신한다 — 아무것도
@@ -552,7 +477,8 @@ def update_tickers(fields=("yield_pct",)):
         return False
 
     data["data_as_of"] = datetime.date.today().isoformat()
-    data["source"] = "각 ETF 발행사 공식 자료 (아래 source_urls 참조)"
+    data["source"] = TICKERS_SOURCE
+    data["note"] = TICKERS_NOTE
     data["source_urls"] = ISSUER_URLS
     _atomic_write_json(DATA_DIR / "tickers.json", data)
     print("갱신:")
@@ -564,12 +490,17 @@ def update_tickers(fields=("yield_pct",)):
 
 def check_freshness(max_age_days=45):
     """데이터가 오래됐는지 확인한다. 오래됐으면 0 이 아닌 코드로 종료해
-    cron 이 알림을 띄울 수 있게 한다."""
+    cron 이 알림을 띄울 수 있게 한다.
+
+    tickers.json 은 검사하지 않는다. 자동 갱신되는 값이 하나도 없어서
+    (운용보수는 몇 년에 한 번 바뀐다) 45일 지나면 무조건 알림이 뜬다 —
+    늘 울리는 알림은 아무도 안 본다.
+    """
     import datetime
 
     today = datetime.date.today()
     stale = []
-    for name in ("tickers.json", "fx.json"):
+    for name in ("fx.json",):
         try:
             d = json.loads((DATA_DIR / name).read_text(encoding="utf-8"))
             asof = datetime.date.fromisoformat(d.get("data_as_of", "1970-01-01"))
@@ -855,8 +786,6 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "generate"
     if cmd == "refresh-fx":
         sys.exit(0 if refresh_fx() else 1)
-    elif cmd == "refresh-yields":
-        sys.exit(0 if refresh_yields() else 1)
     elif cmd == "update-tickers":
         update_tickers()
     elif cmd == "check":

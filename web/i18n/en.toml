@@ -39,6 +39,12 @@ other = "Dividend that year"
 other = "Dividend yield"
 [calc_expense]
 other = "Expense ratio"
+[calc_yield_input]
+other = "Dividend yield (% per year)"
+[calc_yield_hint]
+other = "Enter the figure from the issuer's official page. This site does not supply yield data."
+[calc_yield_source]
+other = "Issuer page"
 [calc_data_as_of]
 other = "Data as of"
 [calc_disclaimer]

@@ -27,16 +27,29 @@ function makeEl(id) {
     getAttribute(k) { return this.attrs[k] === undefined ? null : this.attrs[k]; },
     setAttribute(k, v) { this.attrs[k] = v; },
     addEventListener() {},
-    appendChild() {},
-    querySelectorAll() { return []; },
-    /* buildRow 가 innerHTML 로 만든 자식을 찾는다 — 스텁에서는 매번 새 껍데기를
-       돌려주면 충분하다. 이 테스트가 보는 것은 실패 경로이지 행 렌더가 아니다. */
-    querySelector() { return makeEl("stub"); },
+    kids: [],
+    appendChild(c) { this.kids.push(c); },
+    /* 행 컨테이너가 실제로 행을 담아야 getPositions 가 입력값을 본다. */
+    querySelectorAll(sel) { return sel === ".iq-pi-row" ? this.kids : []; },
+    /* buildRow 가 innerHTML 로 만든 자식을 찾는다. innerHTML 을 파싱하지 않으므로
+       셀렉터별로 값을 흉내 낸다 — 배당률이 사용자 입력이 된 뒤로는 "행에 무엇이
+       들어 있나" 가 결과 표시 여부를 가른다. */
+    querySelector(sel) {
+      const e = makeEl("stub" + sel);
+      if (sel === ".pi-amount") e.value = rowValues.amount;
+      if (sel === ".pi-yield") e.value = rowValues.yield;
+      if (sel === ".pi-ticker") e.value = rowValues.ticker;
+      return e;
+    },
   };
 }
 
+/* 행 입력값 — run() 이 갈아끼운다. */
+let rowValues = { amount: "10000", yield: "3.25", ticker: "SCHD" };
+
 /** tickersJson 이 null 이면 <script id="iq-tickers"> 자체가 없는 상황. */
-function run(tickersJson) {
+function run(tickersJson, rows) {
+  rowValues = Object.assign({ amount: "10000", yield: "3.25", ticker: "SCHD" }, rows || {});
   const els = {};
   [
     "iq-pi", "iq-pi-rows", "iq-pi-result", "iq-pi-currency", "iq-pi-tbody",
@@ -69,9 +82,12 @@ function run(tickersJson) {
         formatMoney: (n) => String(Math.round(n)),
         safeCurrency: (c) => c,
         convert: (a) => a,
-        portfolioIncome: () => ({
-          totalAmountUsd: 0, totalAnnualDivUsd: 0, monthlyDivUsd: 0,
-          blendedYieldPct: 0, blendedExpensePct: 0, rows: [],
+        portfolioIncome: ({ positions, tickerData }) => ({
+          /* 배당률이 tickerData 로 제대로 넘어왔는지 여기서 드러난다. */
+          totalAmountUsd: positions.reduce((a, p) => a + p.amountUsd, 0),
+          totalAnnualDivUsd: positions.reduce(
+            (a, p) => a + p.amountUsd * ((tickerData[p.ticker] || {}).yield_pct || 0) / 100, 0),
+          monthlyDivUsd: 0, blendedYieldPct: 0, blendedExpensePct: 0, rows: [],
         }),
         initCurrency(el, restored, def) { el.value = (restored && restored.c) || def; },
         save() {}, load: () => null, readParams: () => ({}), copyShare() {},
@@ -105,17 +121,31 @@ function run(tickersJson) {
   });
 });
 
-/* ---- 데이터가 있을 때: 평소대로 동작한다 ---- */
-const ok = run(JSON.stringify({
+/* 배포되는 tickers.json 에는 배당률이 없다 — 이름과 발행사 공시 운용보수뿐이다. */
+const TICKERS = JSON.stringify({
   tickers: {
-    SCHD: { yield_pct: 3.25, expense_ratio_pct: 0.06 },
-    JEPI: { yield_pct: 8.45, expense_ratio_pct: 0.35 },
-    VYM: { yield_pct: 2.9, expense_ratio_pct: 0.06 },
+    SCHD: { name: "Schwab", expense_ratio_pct: 0.06 },
+    JEPI: { name: "JPM", expense_ratio_pct: 0.35 },
+    VYM: { name: "Vanguard", expense_ratio_pct: 0.04 },
   },
-}));
+});
+
+/* ---- 데이터가 있고 배당률을 넣었을 때: 평소대로 동작한다 ---- */
+const ok = run(TICKERS);
 assert.strictEqual(ok["iq-pi-dataerr"].hidden, true, "정상이면 안내를 숨긴다");
 assert.strictEqual(ok["iq-pi-calc"].disabled, false, "정상이면 계산 버튼이 살아 있다");
 assert.strictEqual(ok["iq-pi-result"].hidden, false, "정상이면 결과를 보여준다");
 assert.strictEqual(ok["iq-pi-currency"].value, "KRW", "한국어 페이지 기본 통화");
+assert.ok(
+  Number(ok["iq-pi-annual-div"].textContent) > 0,
+  "사용자가 넣은 배당률이 계산에 실제로 쓰여야 한다"
+);
+
+/* ---- 배당률을 안 넣었을 때: 0% 로 밀어 계산하지 않는다 ----
+   사이트가 배당률 데이터를 더 이상 공급하지 않으므로 빈칸이 기본 상태다.
+   빈칸을 0 으로 계산하면 "연 배당 0원" 이 답처럼 보인다. */
+const blank = run(TICKERS, { yield: "" });
+assert.strictEqual(blank["iq-pi-result"].hidden, true, "배당률이 없으면 결과를 숨긴다");
+assert.strictEqual(blank["iq-pi-annual-div"].textContent, "", "숫자를 지어내지 않는다");
 
 console.log("portfolio-income: 모든 검증 통과");

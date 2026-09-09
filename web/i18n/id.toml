@@ -37,6 +37,12 @@ other = "Dividen tahun itu"
 other = "Imbal hasil dividen"
 [calc_expense]
 other = "Rasio biaya"
+[calc_yield_input]
+other = "Imbal hasil dividen (% per tahun)"
+[calc_yield_hint]
+other = "Masukkan angka dari halaman resmi penerbit. Situs ini tidak menyediakan data imbal hasil."
+[calc_yield_source]
+other = "Halaman penerbit"
 [calc_data_as_of]
 other = "Data per"
 [calc_disclaimer]

@@ -39,6 +39,12 @@ other = "해당 연도 배당"
 other = "배당수익률"
 [calc_expense]
 other = "운용보수"
+[calc_yield_input]
+other = "배당률 (연 %)"
+[calc_yield_hint]
+other = "발행사 공식 페이지에서 확인한 값을 직접 넣으세요. 이 사이트는 배당률 데이터를 제공하지 않습니다."
+[calc_yield_source]
+other = "발행사 페이지"
 [calc_data_as_of]
 other = "데이터 기준일"
 [calc_disclaimer]

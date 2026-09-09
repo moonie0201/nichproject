@@ -1,6 +1,6 @@
 ---
 title: "ETF Comparison Calculator — SCHD, VOO, JEPI, JEPQ, VYM, QYLD, SPY"
-description: "Compare two U.S. ETFs side by side on yield, expense ratio, 1-year and 5-year return, then estimate annual and monthly income for a given investment amount. Includes what separates the most-compared pairs."
+description: "Compare two U.S. ETFs side by side on expense ratio and strategy, then enter each fund's yield yourself to estimate annual and monthly income for a given investment amount. Includes what separates the most-compared pairs."
 date: 2026-06-14T00:00:00+09:00
 lastmod: 2026-08-23T00:00:00+09:00
 draft: false
@@ -19,7 +19,7 @@ tickers: [SCHD, VOO, VYM, JEPI, JEPQ, QYLD, SPY]
 
 ## Pick two ETFs to compare
 
-Choose a ticker for A and B to see yield, expense ratio, 1-year and 5-year return and a risk note side by side. Enter an amount to compare estimated annual and monthly income.
+Choose a ticker for A and B to see the expense ratio (as disclosed by the issuer), a risk note, and a link to each issuer page side by side. This site carries no yield data — look each figure up on the issuer page and type it into the two yield fields. Enter an amount to compare estimated annual and monthly income.
 
 ## What separates the most-compared pairs
 
@@ -63,11 +63,10 @@ For long-term holders that gap compounds meaningfully over decades. SPY, however
 
 ## Reading the comparison table
 
-- **Yield is trailing twelve months** and does not guarantee future distributions. Option-based products in particular vary with the volatility regime.
-- **5-year return is total return** with dividends reinvested. Funds younger than five years show no value.
+- **You supply the yield.** This site publishes no yield or return data; take the figure from the issuer page and remember that past distributions do not guarantee future ones. Option-based products in particular vary with the volatility regime.
 - **Taxes and currency are excluded.** U.S. ETF distributions are generally subject to withholding at source and may be taxable again locally.
 - **Costs beyond the expense ratio are excluded** — bid-ask spread and currency conversion are separate.
-- Figures are periodically refreshed reference values, not real time.
+- Expense ratios are issuer-disclosed figures maintained by hand, not real-time data.
 
 ## Related tools
 

@@ -10,12 +10,14 @@
 
   /* ---- load ticker data from embedded JSON ---- */
   var tickerData = {};
+  var sourceUrls = {};
   var tickerOrder = []; /* preserve deterministic order for add buttons */
   var tickersEl = document.getElementById("iq-tickers");
   if (tickersEl) {
     try {
       var parsed = JSON.parse(tickersEl.textContent);
       tickerData = (parsed && parsed.tickers) ? parsed.tickers : {};
+      sourceUrls = (parsed && parsed.source_urls) ? parsed.source_urls : {};
       tickerOrder = Object.keys(tickerData);
     } catch (e) {}
   }
@@ -76,20 +78,18 @@
       var tdSym = document.createElement("td");
       tdSym.innerHTML = "<strong>" + sym + "</strong><br><small>" + (t.name || "") + "</small>";
 
-      var tdYield = document.createElement("td");
-      tdYield.textContent = formatPct(t.yield_pct);
-
       var tdFee = document.createElement("td");
       tdFee.textContent = formatPct(t.expense_ratio_pct);
 
-      var td1y = document.createElement("td");
-      td1y.textContent = formatPct(t.return_1y_pct);
-
-      var td5y = document.createElement("td");
-      td5y.textContent = formatPct(t.return_5y_total_pct);
-
       var tdRisk = document.createElement("td");
       tdRisk.textContent = t.risk_note || "–";
+
+      /* 배당률은 우리가 갖고 있지 않다 — 발행사 페이지로 보낸다. */
+      var tdSource = document.createElement("td");
+      var url = sourceUrls[sym];
+      tdSource.innerHTML = url
+        ? '<a href="' + url + '" rel="nofollow noopener" target="_blank">' + sym + "</a>"
+        : "–";
 
       var tdRemove = document.createElement("td");
       var btnRemove = document.createElement("button");
@@ -100,11 +100,9 @@
       tdRemove.appendChild(btnRemove);
 
       tr.appendChild(tdSym);
-      tr.appendChild(tdYield);
       tr.appendChild(tdFee);
-      tr.appendChild(td1y);
-      tr.appendChild(td5y);
       tr.appendChild(tdRisk);
+      tr.appendChild(tdSource);
       tr.appendChild(tdRemove);
       tbody.appendChild(tr);
     }

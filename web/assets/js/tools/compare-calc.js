@@ -7,8 +7,6 @@
 
   var tickerA = root.getAttribute("data-ticker-a") || "";
   var tickerB = root.getAttribute("data-ticker-b") || "";
-  var yieldA = IQ.num(root.getAttribute("data-yield-a"), 0);
-  var yieldB = IQ.num(root.getAttribute("data-yield-b"), 0);
   var feeA = IQ.num(root.getAttribute("data-fee-a"), 0);
   var feeB = IQ.num(root.getAttribute("data-fee-b"), 0);
   var defaultCurrency = root.getAttribute("data-currency") || "USD";
@@ -21,13 +19,23 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var elAmount = $("iq-cmp-amount");
+  /* 배당률은 사용자가 넣는다 — Yahoo 유래 값을 싣던 자리다. */
+  var elYieldA = $("iq-cmp-yield-a");
+  var elYieldB = $("iq-cmp-yield-b");
   var elCurrency = $("iq-cmp-currency");
   var elResult = $("iq-cmp-result");
 
-  /* Build a synthetic tickerData map from data-attrs so IQ.compareTickerIncome works */
-  var tickerData = {};
-  tickerData[tickerA] = { yield_pct: yieldA, expense_ratio_pct: feeA };
-  tickerData[tickerB] = { yield_pct: yieldB, expense_ratio_pct: feeB };
+  /* 보수는 발행사 공시값(서버가 실어 보냄), 배당률은 입력값. */
+  var feeMap = {};
+  feeMap[tickerA] = feeA;
+  feeMap[tickerB] = feeB;
+
+  function tickerDataNow() {
+    var d = {};
+    d[tickerA] = { yield_pct: IQ.num(elYieldA.value, 0), expense_ratio_pct: IQ.num(feeMap[tickerA], 0) };
+    d[tickerB] = { yield_pct: IQ.num(elYieldB.value, 0), expense_ratio_pct: IQ.num(feeMap[tickerB], 0) };
+    return d;
+  }
 
   /* 쌍마다 페이지를 따로 두면 본문이 51~62% 겹쳐 중복 콘텐츠가 된다.
      한 페이지에서 두 티커를 고르게 하고, 표와 결과를 다시 그린다. */
@@ -44,9 +52,9 @@
   function applyPair(a, b) {
     if (!allData[a] || !allData[b]) return;
     tickerA = a; tickerB = b;
-    tickerData = {};
-    tickerData[a] = { yield_pct: allData[a].yield_pct, expense_ratio_pct: allData[a].expense_ratio_pct };
-    tickerData[b] = { yield_pct: allData[b].yield_pct, expense_ratio_pct: allData[b].expense_ratio_pct };
+    feeMap = {};
+    feeMap[a] = allData[a].expense_ratio_pct;
+    feeMap[b] = allData[b].expense_ratio_pct;
     storeKey = "iq-compare:" + a + "-" + b;
 
     ["th-a", "head-a"].forEach(function (id) { var e = $("iq-cmp-" + id); if (e) e.textContent = a; });
@@ -57,6 +65,13 @@
       Array.prototype.forEach.call(tbody.querySelectorAll("[data-m]"), function (td) {
         var sym = td.getAttribute("data-side") === "a" ? a : b;
         var field = td.getAttribute("data-m");
+        if (field === "issuer_url") {
+          var url = allData[sym].issuer_url;
+          td.innerHTML = url
+            ? '<a href="' + url + '" rel="nofollow noopener" target="_blank">' + sym + "</a>"
+            : "–";
+          return;
+        }
         var suffix = field === "risk_note" ? "" : "%";
         td.textContent = cell(allData[sym][field], suffix);
       });
@@ -75,6 +90,8 @@
   function currentState() {
     return {
       a: IQ.num(elAmount.value, 0),
+      ya: IQ.num(elYieldA.value, 0),
+      yb: IQ.num(elYieldB.value, 0),
       c: elCurrency.value,
       /* 비교 대상 종목. 이게 빠져 있어서 공유 URL 이 늘 기본 조합으로 열렸다. */
       ta: tickerA,
@@ -84,12 +101,18 @@
 
   function render() {
     var s = currentState();
+    /* 양쪽 배당률이 다 들어와야 비교가 성립한다. 빈칸을 0 으로 계산하면
+       "이쪽이 배당이 많다" 는 틀린 결론이 화면에 뜬다. */
+    if (!(s.ya > 0) || !(s.yb > 0)) {
+      elResult.hidden = true;
+      return;
+    }
     var cur = IQ.safeCurrency(s.c || "USD", fxRates);
     var cmp = IQ.compareTickerIncome({
       amountUsd: s.a,
       tickerA: tickerA,
       tickerB: tickerB,
-      tickerData: tickerData
+      tickerData: tickerDataNow()
     });
     var fmt = function (usd) { return IQ.formatMoney(IQ.convert(usd, cur, fxRates), cur); };
 
@@ -105,6 +128,8 @@
   function applyState(s) {
     if (!s) return;
     if (s.a !== undefined) elAmount.value = s.a;
+    if (s.ya !== undefined) elYieldA.value = s.ya;
+    if (s.yb !== undefined) elYieldB.value = s.yb;
     if (s.c) elCurrency.value = s.c;
     /* 공유 URL 로 들어온 종목을 select 와 표에 반영한다. */
     if (s.ta && s.tb && allData[s.ta] && allData[s.tb] && s.ta !== s.tb) {
@@ -123,6 +148,8 @@
   $("iq-cmp-calc").addEventListener("click", render);
   $("iq-cmp-reset").addEventListener("click", function () {
     elAmount.value = 10000;
+    elYieldA.value = "";
+    elYieldB.value = "";
     elCurrency.value = defaultCurrency;
     render();
   });
@@ -131,6 +158,9 @@
   });
   elCurrency.addEventListener("change", function () {
     if (!elResult.hidden) render();
+  });
+  [elYieldA, elYieldB].forEach(function (el) {
+    el.addEventListener("input", function () { if (!elResult.hidden) render(); });
   });
   if (elA && elB) {
     function onPair(ev) {

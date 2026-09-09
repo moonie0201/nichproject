@@ -8,7 +8,7 @@ data_as_of: "2026-06-14"
 disclaimer: true
 ---
 
-A watchlist is a simple reference tool that keeps the ETFs you care about in one place. With SCHD, JEPI, VYM, JEPQ, QYLD, VOO, and SPY all on screen at once, you can compare dividend yields, expense ratios, historical returns, and risk notes without jumping between pages.
+A watchlist is a simple reference tool that keeps the ETFs you care about in one place. With SCHD, JEPI, VYM, JEPQ, QYLD, VOO, and SPY all on screen at once, you can compare expense ratios (as disclosed by each issuer), risk notes, and issuer links without jumping between pages. No yield or return data is carried here — follow the issuer link for those.
 
 Your list is stored **only in your browser's local storage**. There is no account, no server upload, and no sync across devices or browsers. To share your list with someone else, use the "Share list" button to copy a URL that encodes your current selection.
 

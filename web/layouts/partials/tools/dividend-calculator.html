@@ -3,18 +3,15 @@
 {{- $data := site.Data.tools.tickers -}}
 {{- $fx := site.Data.tools.fx -}}
 {{- $t := index $data.tickers $ticker -}}
-{{- $yield := 0.0 -}}
 {{- $defCur := "USD" -}}
 {{- if eq site.Language.Lang "ko" }}{{ $defCur = "KRW" }}
 {{- else if eq site.Language.Lang "ja" }}{{ $defCur = "JPY" }}
 {{- else if eq site.Language.Lang "vi" }}{{ $defCur = "VND" }}
 {{- else if eq site.Language.Lang "id" }}{{ $defCur = "IDR" }}
 {{- end }}
-{{- with $t }}{{ $yield = .yield_pct }}{{ end }}
 
 <div id="iq-dividend" class="iq-tool"
      data-ticker="{{ $ticker }}"
-     data-yield="{{ $yield }}"
      data-currency="{{ $defCur }}"
      data-copied-msg="{{ i18n "calc_share_copied" }}">
 
@@ -23,7 +20,7 @@
   {{- $choices := .Params.tickers_all -}}
   {{- if $choices }}
   {{- $m := dict -}}
-  {{- range $choices }}{{ $m = merge $m (dict . (index $data.tickers .)) }}{{ end -}}
+  {{- range $choices }}{{ $m = merge $m (dict . (merge (index $data.tickers .) (dict "issuer_url" (index $data.source_urls .)))) }}{{ end -}}
   <script type="application/json" id="iq-ticker-data">{{ $m | jsonify | safeJS }}</script>
   <div class="iq-field">
     <label for="iq-ticker">{{ i18n "calc_ticker" | default "티커" }}</label>
@@ -35,13 +32,17 @@
   </div>
   {{- end }}
 
+  {{- /* 배당률은 더 이상 싣지 않는다 — Yahoo 유래 재배포라 통째로 뺐다.
+         운용보수만 발행사 공시값을 손으로 유지한다. */ -}}
   <div class="iq-meta" id="iq-ticker-meta"
-       data-yield-label="{{ i18n "calc_yield" }}"
-       data-expense-label="{{ i18n "calc_expense" }}">
+       data-expense-label="{{ i18n "calc_expense" }}"
+       data-source-label="{{ i18n "calc_yield_source" }}">
     {{- with $t }}
     <strong>{{ $ticker }}</strong> · {{ .name }}
-    · {{ i18n "calc_yield" }}: {{ .yield_pct }}%
     · {{ i18n "calc_expense" }}: {{ .expense_ratio_pct }}%
+    {{- with index $data.source_urls $ticker }}
+    · <a href="{{ . }}" rel="nofollow noopener" target="_blank">{{ i18n "calc_yield_source" }}</a>
+    {{- end }}
     {{- end }}
   </div>
   <div class="iq-meta iq-meta--asof">{{ i18n "calc_data_as_of" }}: {{ $data.data_as_of }}</div>
@@ -50,6 +51,12 @@
     <div class="iq-field">
       <label for="iq-principal">{{ i18n "calc_principal" }} (USD)</label>
       <input type="number" id="iq-principal" min="0" step="1000" value="10000">
+    </div>
+    <div class="iq-field">
+      <label for="iq-yield">{{ i18n "calc_yield_input" }}</label>
+      <input type="number" id="iq-yield" min="0" max="30" step="0.01" required
+             placeholder="0.00" aria-describedby="iq-yield-hint">
+      <small id="iq-yield-hint" class="iq-note">{{ i18n "calc_yield_hint" }}</small>
     </div>
     <div class="iq-field">
       <label for="iq-period">{{ i18n "calc_period" }}</label>

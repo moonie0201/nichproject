@@ -37,6 +37,12 @@ other = "Cổ tức năm đó"
 other = "Tỷ suất cổ tức"
 [calc_expense]
 other = "Tỷ lệ chi phí"
+[calc_yield_input]
+other = "Tỷ suất cổ tức (%/năm)"
+[calc_yield_hint]
+other = "Nhập con số bạn xem trên trang chính thức của nhà phát hành. Trang này không cung cấp dữ liệu tỷ suất."
+[calc_yield_source]
+other = "Trang nhà phát hành"
 [calc_data_as_of]
 other = "Dữ liệu tính đến"
 [calc_disclaimer]

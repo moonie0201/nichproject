@@ -37,6 +37,12 @@ other = "その年の配当"
 other = "配当利回り"
 [calc_expense]
 other = "経費率"
+[calc_yield_input]
+other = "配当利回り (年 %)"
+[calc_yield_hint]
+other = "発行会社の公式ページで確認した数値をご自身で入力してください。当サイトは利回りデータを提供していません。"
+[calc_yield_source]
+other = "発行会社ページ"
 [calc_data_as_of]
 other = "データ基準日"
 [calc_disclaimer]

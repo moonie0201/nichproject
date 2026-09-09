@@ -10,7 +10,12 @@ QYLD 배당률은 3배 잘못된 값이 라이브에 떠 있었다. 그래서 "�
   3. 갱신이 실제로 일어났을 때만 data_as_of 를 찍는다.
   4. 말이 안 되는 값은 받아쓰지 않는다.
 
-네트워크는 타지 않는다. urlopen 과 yfinance 를 스텁으로 갈아끼운다.
+배당률·수익률은 더 이상 이 파이프라인이 공급하지 않는다. Yahoo(yfinance)
+재배포 금지 때문에 통째로 뺐고, 계산기에서 사용자가 직접 넣는다. 그래서
+남은 자동 갱신 대상은 환율뿐이고, 티커 파일은 발행사 공시 운용보수만
+사람이 손으로 유지한다.
+
+네트워크는 타지 않는다. urlopen 을 스텁으로 갈아끼운다.
 """
 
 import io
@@ -37,8 +42,8 @@ TICKERS_SEED = {
     "data_as_of": "2026-06-14",
     "source": "이전 출처",
     "tickers": {
-        "SCHD": {"name": "Schwab", "yield_pct": 3.25, "expense_ratio_pct": 0.06},
-        "QYLD": {"name": "Global X", "yield_pct": 4.0, "expense_ratio_pct": 0.6},
+        "SCHD": {"name": "Schwab", "expense_ratio_pct": 0.06},
+        "QYLD": {"name": "Global X", "expense_ratio_pct": 0.6},
     },
 }
 
@@ -79,50 +84,14 @@ def stub_urlopen(monkeypatch, payload=None, exc=None):
     monkeypatch.setattr(urllib.request, "urlopen", fake)
 
 
-def stub_yfinance(monkeypatch, per_ticker):
-    """yfinance 를 갈아끼운다.
-
-    per_ticker: {티커: (분배금리스트, 종가)} 또는 {티커: Exception}
-    """
-    import pandas as pd
-
-    now = datetime.now(timezone.utc)
-
-    class _Ticker:
-        def __init__(self, sym):
-            self.sym = sym
-            spec = per_ticker.get(sym)
-            if isinstance(spec, Exception):
-                raise spec
-            self.spec = spec
-
-        @property
-        def dividends(self):
-            divs, _ = self.spec
-            idx = [now - timedelta(days=30 * (i + 1)) for i in range(len(divs))]
-            return pd.Series(divs, index=pd.DatetimeIndex(idx))
-
-        def history(self, period=None):
-            _, px = self.spec
-            if px is None:
-                return pd.DataFrame({"Close": []})
-            return pd.DataFrame({"Close": [px]})
-
-    mod = types.ModuleType("yfinance")
-    mod.Ticker = _Ticker
-    monkeypatch.setitem(sys.modules, "yfinance", mod)
-
-
 # ── _sane: 말이 안 되는 값을 걸러낸다 ────────────────────────
 
 @pytest.mark.parametrize("field,value,ok", [
-    ("yield_pct", 3.01, True),
-    ("yield_pct", 0.0, True),
-    ("yield_pct", 25.0, True),
-    ("yield_pct", 25.1, False),
-    ("yield_pct", -0.1, False),
     ("expense_ratio_pct", 0.06, True),
+    ("expense_ratio_pct", 0.0, True),
+    ("expense_ratio_pct", 3.0, True),
     ("expense_ratio_pct", 3.5, False),
+    ("expense_ratio_pct", -0.1, False),
 ])
 def test_sane_ranges(field, value, ok):
     assert tools_data._sane(field, value) is ok
@@ -222,100 +191,6 @@ def test_refresh_fx_rejects_nonpositive_rate(data_dir, monkeypatch):
     assert rates["IDR"] == 17745.0
 
 
-# ── refresh_yields ───────────────────────────────────────────
-
-def test_refresh_yields_computes_trailing_rate(data_dir, monkeypatch):
-    """12개월 분배금 합계 ÷ 종가. QYLD 3배 오류를 잡아낸 계산식."""
-    stub_yfinance(monkeypatch, {
-        "SCHD": ([0.262, 0.262, 0.262, 0.262], 34.81),   # 1.048 / 34.81 = 3.01%
-        "QYLD": ([0.1772] * 12, 18.17),                   # 2.1264 / 18.17 = 11.70%
-    })
-    assert tools_data.refresh_yields() is True
-    tk = read(data_dir, "tickers.json")["tickers"]
-    assert tk["SCHD"]["yield_pct"] == pytest.approx(3.01, abs=0.01)
-    assert tk["QYLD"]["yield_pct"] == pytest.approx(11.7, abs=0.02)
-
-
-def test_refresh_yields_stamps_date_and_metric(data_dir, monkeypatch):
-    stub_yfinance(monkeypatch, {
-        "SCHD": ([0.30] * 4, 34.81),
-        "QYLD": ([0.1772] * 12, 18.17),
-    })
-    tools_data.refresh_yields()
-    d = read(data_dir, "tickers.json")
-    assert d["data_as_of"] == date.today().isoformat()
-    assert d["yield_metric"] == "trailing_12m_distribution_rate"
-    assert "12개월" in d["yield_metric_note"], "어떤 정의를 썼는지 밝혀야 한다"
-
-
-def test_refresh_yields_total_failure_does_not_stamp_date(data_dir, monkeypatch):
-    """전부 실패했는데 날짜만 새로 찍히면 최신 데이터인 척하게 된다.
-
-    이 파이프라인이 실제로 갖고 있던 결함이다.
-    """
-    stub_yfinance(monkeypatch, {
-        "SCHD": RuntimeError("boom"),
-        "QYLD": RuntimeError("boom"),
-    })
-    assert tools_data.refresh_yields() is False
-    d = read(data_dir, "tickers.json")
-    assert d["data_as_of"] == "2026-06-14", "날짜를 건드리면 안 된다"
-    assert d["tickers"]["QYLD"]["yield_pct"] == 4.0, "기존 값 유지"
-
-
-def test_refresh_yields_isolates_per_ticker_failure(data_dir, monkeypatch):
-    """한 티커가 죽어도 나머지는 갱신돼야 한다."""
-    stub_yfinance(monkeypatch, {
-        "SCHD": ([0.262] * 4, 34.81),
-        "QYLD": RuntimeError("데이터 없음"),
-    })
-    assert tools_data.refresh_yields() is True
-    tk = read(data_dir, "tickers.json")["tickers"]
-    assert tk["SCHD"]["yield_pct"] == pytest.approx(3.01, abs=0.01)
-    assert tk["QYLD"]["yield_pct"] == 4.0, "실패한 티커는 직전 값 유지"
-
-
-def test_refresh_yields_skips_missing_price(data_dir, monkeypatch):
-    """종가가 없으면 0 으로 나누게 된다 — 계산 자체를 건너뛴다."""
-    stub_yfinance(monkeypatch, {
-        "SCHD": ([0.262] * 4, 34.81),
-        "QYLD": ([0.1772] * 12, None),
-    })
-    tools_data.refresh_yields()
-    assert read(data_dir, "tickers.json")["tickers"]["QYLD"]["yield_pct"] == 4.0
-
-
-def test_refresh_yields_rejects_out_of_range(data_dir, monkeypatch):
-    """분배금이 말이 안 되게 크면(데이터 오염) 받아쓰지 않는다."""
-    stub_yfinance(monkeypatch, {
-        "SCHD": ([0.262] * 4, 34.81),
-        "QYLD": ([10.0] * 12, 18.17),   # 660% — sanity 밖
-    })
-    tools_data.refresh_yields()
-    assert read(data_dir, "tickers.json")["tickers"]["QYLD"]["yield_pct"] == 4.0
-
-
-def test_refresh_yields_no_change_does_not_stamp(data_dir, monkeypatch):
-    """값이 그대로면 날짜도 그대로. 안 바뀐 걸 새 데이터인 척하면 안 된다."""
-    stub_yfinance(monkeypatch, {
-        "SCHD": ([3.25 * 34.81 / 100 / 4] * 4, 34.81),
-        "QYLD": ([4.0 * 18.17 / 100 / 12] * 12, 18.17),
-    })
-    assert tools_data.refresh_yields() is False
-    assert read(data_dir, "tickers.json")["data_as_of"] == "2026-06-14"
-
-
-def test_refresh_yields_warns_on_large_drift(data_dir, monkeypatch, capsys):
-    """QYLD 4.0% → 11.7% 같은 큰 변동은 적용하되 반드시 알린다."""
-    stub_yfinance(monkeypatch, {
-        "SCHD": ([0.262] * 4, 34.81),
-        "QYLD": ([0.1772] * 12, 18.17),
-    })
-    tools_data.refresh_yields()
-    out = capsys.readouterr().out
-    assert "QYLD" in out and "변동" in out, f"드리프트 경보가 없다: {out}"
-
-
 # ── check_freshness ──────────────────────────────────────────
 
 def _stamp(d, name, days_ago):
@@ -362,11 +237,11 @@ def _answers(monkeypatch, seq):
 
 
 def test_update_tickers_applies_valid_value(data_dir, monkeypatch):
-    _answers(monkeypatch, ["3.10", "11.70"])
+    _answers(monkeypatch, ["0.07", "0.61"])
     assert tools_data.update_tickers() is True
     tk = read(data_dir, "tickers.json")["tickers"]
-    assert tk["SCHD"]["yield_pct"] == 3.10
-    assert tk["QYLD"]["yield_pct"] == 11.70
+    assert tk["SCHD"]["expense_ratio_pct"] == 0.07
+    assert tk["QYLD"]["expense_ratio_pct"] == 0.61
 
 
 def test_update_tickers_blank_keeps_value(data_dir, monkeypatch):
@@ -374,26 +249,53 @@ def test_update_tickers_blank_keeps_value(data_dir, monkeypatch):
     _answers(monkeypatch, ["", ""])
     assert tools_data.update_tickers() is False
     d = read(data_dir, "tickers.json")
-    assert d["tickers"]["SCHD"]["yield_pct"] == 3.25
+    assert d["tickers"]["SCHD"]["expense_ratio_pct"] == 0.06
     assert d["data_as_of"] == "2026-06-14", "안 바뀌었으면 최신인 척하지 않는다"
 
 
 def test_update_tickers_rejects_out_of_range(data_dir, monkeypatch):
-    """오타로 3.25 대신 325 를 넣어도 그대로 받아쓰면 안 된다."""
-    _answers(monkeypatch, ["325", ""])
+    """오타로 0.06 대신 6 을 넣어도 그대로 받아쓰면 안 된다."""
+    _answers(monkeypatch, ["6", ""])
     tools_data.update_tickers()
-    assert read(data_dir, "tickers.json")["tickers"]["SCHD"]["yield_pct"] == 3.25
+    assert read(data_dir, "tickers.json")["tickers"]["SCHD"]["expense_ratio_pct"] == 0.06
 
 
 def test_update_tickers_rejects_non_numeric(data_dir, monkeypatch):
-    _answers(monkeypatch, ["삼점이오", ""])
+    _answers(monkeypatch, ["영점영육", ""])
     tools_data.update_tickers()
-    assert read(data_dir, "tickers.json")["tickers"]["SCHD"]["yield_pct"] == 3.25
+    assert read(data_dir, "tickers.json")["tickers"]["SCHD"]["expense_ratio_pct"] == 0.06
 
 
 def test_update_tickers_records_sources(data_dir, monkeypatch):
     """어디서 가져온 값인지 남겨야 나중에 검증할 수 있다."""
-    _answers(monkeypatch, ["3.10", ""])
+    _answers(monkeypatch, ["0.07", ""])
     tools_data.update_tickers()
     d = read(data_dir, "tickers.json")
     assert "source_urls" in d and "SCHD" in d["source_urls"]
+
+
+# ── 배포되는 tickers.json 자체를 검사한다 ────────────────────
+
+def test_shipped_tickers_has_no_market_data():
+    """Yahoo 유래 필드가 다시 기어들어오면 여기서 잡는다.
+
+    배당률·수익률은 재배포 금지라 통째로 뺐고 계산기에서 사용자가 넣는다.
+    누군가 편하다고 되살리면 라이선스 위반이 조용히 라이브로 나간다.
+    """
+    d = json.loads((tools_data.DATA_DIR / "tickers.json").read_text(encoding="utf-8"))
+    banned = ("yield", "return", "dividend", "distribution", "price", "nav")
+    raw = json.dumps(d, ensure_ascii=False).lower()
+    assert "yahoo" not in raw, "Yahoo 유래 데이터를 배포하면 안 된다"
+    for key in d:
+        assert not any(b in key.lower() for b in banned), f"금지 필드: {key}"
+    for tk, meta in d["tickers"].items():
+        for key in meta:
+            assert not any(b in key.lower() for b in banned), f"{tk}.{key} 는 배포 금지"
+
+
+def test_shipped_tickers_source_note_is_true():
+    """note 가 '발행사 공식 자료 기준' 이라 써 있는데 실제로는 Yahoo 였다.
+    적어도 무엇이 남아 있고 무엇이 없는지는 맞게 적혀 있어야 한다."""
+    d = json.loads((tools_data.DATA_DIR / "tickers.json").read_text(encoding="utf-8"))
+    text = d.get("source", "") + d.get("note", "")
+    assert "운용보수" in text and "직접 입력" in text

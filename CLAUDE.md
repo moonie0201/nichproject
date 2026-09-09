@@ -8,7 +8,7 @@
 
 살아있는 것: Cloudflare Pages(정적 사이트), 계산기, `/ko/services/` 유료 서비스
 2종(리밸런싱 위젯 판매 `plans/b1-rebalance-widget-outreach.md`, 원고→영상 납품
-`docs/b2-video-runbook.md`), cron 2개(`refresh_tools_data.sh` 07:10, `rotate_logs.sh` 02:00).
+`docs/b2-video-runbook.md`), cron 2개(`refresh_tools_data.sh` 07:10(ECB 환율만; 배당률·수익률 데이터는 2026-09-10 제거), `rotate_logs.sh` 02:00).
 꺼진 것: bridge 프로세스·systemd 유닛, n8n 컨테이너(`docker stop`; DB 행은 남아 있음),
 cloudflared 터널(TikTok OAuth 전용이었음), `daily_shorts.sh`·`backup_workflows.sh`·
 `healthcheck.sh` cron. 아래 "자동 트리거 시각"·"트러블슈팅" 절은 기록용이다.

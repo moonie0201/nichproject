@@ -19,12 +19,12 @@
     <table class="iq-table iq-watchlist-table" id="iq-wl-table">
       <thead>
         <tr>
+          {{- /* 배당률·1년·5년 수익률 열은 없앴다 — Yahoo 유래라 배포하지 않는다.
+                 남은 것은 발행사 공시 운용보수와 성격 메모뿐이다. */ -}}
           <th>{{ i18n "wl_name" }}</th>
-          <th>{{ i18n "calc_yield" }}</th>
           <th>{{ i18n "calc_expense" }}</th>
-          <th>{{ i18n "metric_1y" }}</th>
-          <th>{{ i18n "metric_5y" }}</th>
           <th>{{ i18n "metric_risk" }}</th>
+          <th>{{ i18n "calc_yield_source" }}</th>
           <th></th>
         </tr>
       </thead>
