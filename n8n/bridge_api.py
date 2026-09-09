@@ -1162,41 +1162,6 @@ ROUTES = {
     "/dynamic-scan": run_dynamic_scan,
 }
 
-# Phase 2 준비용 스텁 — 추후 크리덴셜 발급/기능 구현 완료 시 점진 활성화.
-# 지금은 200 + {stub: true} 로 응답하여 n8n 워크플로우가 404로 깨지지 않게 한다.
-STUB_ROUTES = {
-    # Benchmark YouTube Tracker
-    "/benchmark/save", "/benchmark/weekly-report",
-    # Comment Auto Reply
-    "/comments/filter", "/comments/classify-intent", "/comments/gpt-reply",
-    "/youtube/post-comment-reply", "/youtube/moderate-comment",
-    # Comparison Content
-    "/comparison/pick-pair", "/comparison/generate", "/backtest/run",
-    # Cross Platform Post
-    "/cross-post/generate", "/x/post-thread", "/reels/build", "/instagram/upload-reel",
-    # Keyword Rank Monitor (GSC)
-    "/gsc/fetch", "/gsc/diff", "/gsc/save-snapshot",
-    # KPI Weekly Dashboard
-    "/kpi/blog-pv", "/kpi/youtube", "/kpi/newsletter",
-    "/kpi/compute-health", "/kpi/save-snapshot",
-    # News React Shorts
-    "/rss/poll", "/shorts/generate-script",
-    # Newsletter Weekly
-    "/newsletter/curate-weekly", "/newsletter/build", "/newsletter/log",
-    # Weekly Dividend Report (Tistory 2중 발행)
-    "/dividend-report", "/publish-tistory",
-}
-
-
-def stub_response(path: str) -> dict:
-    return {
-        "success": True,
-        "stub": True,
-        "implemented": False,
-        "endpoint": path,
-        "note": "미구현 스텁입니다. 기능 완성 시 실제 응답으로 대체됩니다.",
-    }
-
 FORBIDDEN_PHRASES = [
     "원금보장", "원금 보장",
     "확실한 수익", "확실한수익",
@@ -1262,27 +1227,6 @@ def check_compliance(content: dict, lang: str = "ko", channel: str = "blog") -> 
         "violations": violations,
         "lang": lang,
         "channel": channel,
-    }
-
-
-def generate_monthly_dividend(symbols=None, lang: str = "ko", force_timeout: bool = False) -> dict:
-    """월배당 ETF 리포트 markdown 생성 (스텁: 실제 LLM 호출은 추후 연결)."""
-    syms = symbols or ["SCHD", "JEPI", "JEPQ"]
-    if force_timeout:
-        return {"success": False, "error": "timeout", "symbols": syms}
-    title = f"월배당 ETF 리포트: {', '.join(syms)}"
-    preview_lines = [f"- {s}: 월 배당금 / 분배율 / 총수익률 분석" for s in syms]
-    content_preview = (
-        f"# {title}\n\n"
-        + "\n".join(preview_lines)
-        + "\n\n본 글은 정보 제공 목적이며, 투자 결정은 본인 책임입니다."
-    )
-    return {
-        "success": True,
-        "title": title,
-        "content_preview": content_preview,
-        "symbols": syms,
-        "lang": lang,
     }
 
 
@@ -1594,17 +1538,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
             if _truthy(params.get("deep")):
                 self._respond(200, deep_health())
             else:
-                tiktok_warn = False
-                tiktok_path = NICHPROJECT / ".tiktok_secrets" / "token.json"
-                if tiktok_path.exists():
-                    try:
-                        tok = json.loads(tiktok_path.read_text())
-                        expires_at = tok.get("expires_at") or tok.get("expires_in")
-                        if expires_at:
-                            tiktok_warn = int(float(expires_at) - time.time()) < 3600
-                    except Exception:
-                        pass
-                self._respond(200, {"status": "warning" if tiktok_warn else "ok"})
+                self._respond(200, {"status": "ok"})
             return
         if path == "/health/full":
             if not self._check_auth():
@@ -1723,9 +1657,6 @@ class BridgeHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._respond(500, {"success": False, "error": str(e)})
             return
-        if path in STUB_ROUTES:
-            self._respond(200, stub_response(path))
-            return
         if path == "/tiktok-callback":
             try:
                 from urllib.parse import urlparse, parse_qs
@@ -1752,23 +1683,6 @@ class BridgeHandler(BaseHTTPRequestHandler):
             except Exception as e:
                 import traceback
                 traceback.print_exc()
-                self._respond(500, {"success": False, "error": str(e)})
-            return
-        if path == "/instagram/auth-test":
-            try:
-                import urllib.request as _ureq
-                access_token = os.getenv("META_ACCESS_TOKEN", "")
-                if not access_token:
-                    self._respond(400, {"success": False, "error": "META_ACCESS_TOKEN 미설정"})
-                    return
-                me_url = f"https://graph.facebook.com/v21.0/me?access_token={access_token}"
-                with _ureq.urlopen(_ureq.Request(me_url, method="GET"), timeout=15) as _r:
-                    me_data = json.loads(_r.read().decode())
-                if "id" in me_data and "name" in me_data:
-                    self._respond(200, {"success": True, "id": me_data["id"], "name": me_data["name"]})
-                else:
-                    self._respond(200, {"success": False, "response": me_data})
-            except Exception as e:
                 self._respond(500, {"success": False, "error": str(e)})
             return
         self._respond(404, {"error": "Not found", "routes": list(ROUTES.keys()) + ["/health"]})
@@ -1830,19 +1744,6 @@ class BridgeHandler(BaseHTTPRequestHandler):
                     dry_run=bool(body.get("dry_run", False)),
                     force=bool(body.get("force", False)),
                     lang=body.get("lang", "ko"),
-                )
-                self._respond(200, result)
-            except Exception as e:
-                self._respond(500, {"success": False, "error": str(e)})
-            return
-
-        if path == "/generate/monthly-dividend":
-            body = self._read_json_body() or {}
-            try:
-                result = generate_monthly_dividend(
-                    symbols=body.get("symbols"),
-                    lang=body.get("lang", "ko"),
-                    force_timeout=bool(body.get("force_timeout", False)),
                 )
                 self._respond(200, result)
             except Exception as e:
@@ -1914,13 +1815,6 @@ class BridgeHandler(BaseHTTPRequestHandler):
                 "job_id": job_id, "status": "queued",
                 "poll": f"/url-to-content-status?job_id={job_id}",
             })
-            return
-
-        # Phase 2 스텁 라우트
-        if path in STUB_ROUTES:
-            # body 가 있으면 JSON 파싱 시도하되 실패해도 스텁 응답 유지
-            self._read_json_body()
-            self._respond(200, stub_response(path))
             return
 
         # fallback: GET과 동일 처리 (기존 동작 보존)

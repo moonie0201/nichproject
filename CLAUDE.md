@@ -11,8 +11,7 @@
 
 ### n8n + Bridge API
 - `n8n/bridge_api.py` — HTTP API (port 8765)
-- 27개 워크플로우 활성화 (us_market_wrap, daily_publisher, shorts_auto 등)
-- `n8n/ACTIVATION_GUIDE.md` — 활성화 가이드
+- n8n 워크플로우는 예비용. 실제 트리거는 호스트 cron (scripts/daily_shorts.sh, scripts/refresh_tools_data.sh)
 
 ### Cloudflare 인프라
 - Tunnel: `callback.investiqs.net` → localhost:8765 (TikTok OAuth)
@@ -89,8 +88,7 @@ venv/bin/python3 -m auto_publisher.paperclip_audit alert
 ### 자동 발행이 안 될 때
 1. **bridge_api 살아있나**: `curl https://callback.investiqs.net/health`
 2. **n8n 컨테이너 살아있나**: `docker ps | grep n8n`
-3. **활성 워크플로우 수**: `docker exec n8n-n8n-1 sqlite3 /home/node/.n8n/database.sqlite "SELECT COUNT(*) FROM workflow_entity WHERE active=1"` (27이어야 함)
-4. **OpenRouter 크레딧**: https://openrouter.ai/settings/credits — Gemini Flash로 자동 폴백되지만 확인 권장
+3. **OpenRouter 크레딧**: https://openrouter.ai/settings/credits — Gemini Flash로 자동 폴백되지만 확인 권장
 
 ### 영상 합성이 느릴 때
 1. **GPU 사용 확인**: `nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader`

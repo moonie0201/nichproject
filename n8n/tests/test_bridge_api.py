@@ -189,76 +189,6 @@ def test_compliance_check_missing_body_returns_400(bridge_server):
     assert resp.status_code == 400
 
 
-# ---------------------------------------------------------------------------
-# 7. POST /generate/monthly-dividend → {success, title, content_preview}
-# ---------------------------------------------------------------------------
-
-def test_monthly_dividend_returns_markdown(bridge_server):
-    """POST /generate/monthly-dividend returns success=True with title and content_preview."""
-    payload = {
-        "symbols": ["SCHD", "JEPI"],
-        "lang": "ko",
-    }
-    resp = requests.post(
-        f"{BASE_URL}/generate/monthly-dividend", json=payload, timeout=180
-    )
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body.get("success") is True
-    assert "title" in body
-    assert "content_preview" in body or "content" in body
-
-
-# ---------------------------------------------------------------------------
-# 8. POST /generate/monthly-dividend — symbols 리스트 반영
-# ---------------------------------------------------------------------------
-
-def test_monthly_dividend_accepts_symbols_list(bridge_server):
-    """POST /generate/monthly-dividend includes requested symbols in content."""
-    payload = {
-        "symbols": ["SCHD", "JEPI"],
-        "lang": "ko",
-    }
-    resp = requests.post(
-        f"{BASE_URL}/generate/monthly-dividend", json=payload, timeout=180
-    )
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body.get("success") is True
-    # At least one requested symbol should appear in title or content
-    content_text = str(body.get("title", "")) + str(
-        body.get("content_preview", body.get("content", ""))
-    )
-    assert any(sym in content_text for sym in ["SCHD", "JEPI"]), (
-        "Expected requested symbols to appear in generated content"
-    )
-
-
-# ---------------------------------------------------------------------------
-# 9. POST /generate/monthly-dividend — timeout handling → 504 or error JSON
-# ---------------------------------------------------------------------------
-
-def test_monthly_dividend_timeout_handling(bridge_server):
-    """POST /generate/monthly-dividend with force_timeout returns 504 or error JSON."""
-    payload = {
-        "symbols": ["SCHD"],
-        "lang": "ko",
-        "force_timeout": True,  # special test flag to trigger timeout path
-    }
-    resp = requests.post(
-        f"{BASE_URL}/generate/monthly-dividend", json=payload, timeout=30
-    )
-    # Either a 504 or a JSON with success=False indicating timeout
-    if resp.status_code == 504:
-        assert True  # explicit timeout response
-    else:
-        # When force_timeout is unknown it may just succeed — that's also ok
-        # What matters is it doesn't crash (500) and returns valid JSON
-        assert resp.status_code in (200, 504)
-        body = resp.json()
-        assert isinstance(body, dict)
-
-
 @pytest.mark.parametrize("url", [
     "https://ex",
     "https://example.com",
@@ -347,47 +277,6 @@ def test_existing_publish_endpoint_still_reachable(bridge_server):
     assert resp.status_code != 404, (
         "/publish endpoint was removed — breaks daily_publisher.json workflow"
     )
-
-
-# ---------------------------------------------------------------------------
-# 12. Phase 2 stub endpoints — 404 방지 (GET)
-# ---------------------------------------------------------------------------
-
-@pytest.mark.parametrize("path", [
-    "/benchmark/save",
-    "/kpi/compute-health",
-    "/newsletter/build",
-])
-def test_stub_get_returns_200_with_stub_flag(bridge_server, path):
-    """스텁 라우트가 GET으로 호출되면 200 + {stub: true} 응답."""
-    resp = requests.get(f"{BASE_URL}{path}", timeout=5)
-    assert resp.status_code == 200, f"{path} returned {resp.status_code}"
-    body = resp.json()
-    assert body.get("stub") is True
-    assert body.get("implemented") is False
-    assert body.get("endpoint") == path
-
-
-# ---------------------------------------------------------------------------
-# 13. Phase 2 stub endpoints — 404 방지 (POST with body)
-# ---------------------------------------------------------------------------
-
-@pytest.mark.parametrize("path", [
-    "/newsletter/curate-weekly",
-    "/cross-post/generate",
-    "/dividend-report",
-])
-def test_stub_post_returns_200_with_stub_flag(bridge_server, path):
-    """스텁 라우트가 POST로 호출되면 body가 있어도 200 + {stub: true} 응답."""
-    resp = requests.post(
-        f"{BASE_URL}{path}",
-        json={"sample": "payload"},
-        timeout=5,
-    )
-    assert resp.status_code == 200, f"{path} returned {resp.status_code}"
-    body = resp.json()
-    assert body.get("stub") is True
-    assert body.get("endpoint") == path
 
 
 # ---------------------------------------------------------------------------
