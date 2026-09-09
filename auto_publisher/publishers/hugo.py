@@ -478,24 +478,6 @@ class HugoPublisher:
         except Exception as e:
             logger.warning(f"차트 생성 건너뜀: {e}")
 
-        # AI cover image 폴백 — 차트 없을 때 image_gen으로 생성 (Tier 3 #7)
-        if not og_image_path:
-            try:
-                from auto_publisher.image_gen import generate_cover_image
-                ai_path = generate_cover_image(
-                    slug=slug,
-                    title=title,
-                    primary_keyword=primary_keyword,
-                    lang=self.lang,
-                )
-                if ai_path:
-                    # /home/mh/.../web/static/images/<slug>/cover-ai.png → /images/<slug>/cover-ai.png
-                    rel = ai_path.split("/web/static", 1)[-1] if "/web/static" in ai_path else ai_path
-                    og_image_path = rel
-                    logger.info(f"AI cover image 사용: {rel}")
-            except Exception as e:
-                logger.warning(f"AI cover 생성 건너뜀: {e}")
-
         # 내부 링크 주입 (다국어 + 섹션 + 티커 크로스링크)
         from auto_publisher.link_builder import (
             get_published_links,

@@ -390,16 +390,6 @@ def _market_data_block(
         except Exception as e:
             logger.warning(f"KR index snapshot fail: {e}")
 
-    # 거시경제 지표 (FRED) — 선택적
-    try:
-        from auto_publisher.macro_data import fetch_macro_data, macro_block_text
-        macro = fetch_macro_data()
-        macro_text = macro_block_text(macro)
-        if macro_text:
-            lines.append("\n" + macro_text)
-    except Exception:
-        pass
-
     return "\n".join(lines) if len(lines) > 1 else ""
 
 
