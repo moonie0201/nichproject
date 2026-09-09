@@ -1,5 +1,6 @@
 {{- /* 연금저축·IRP 세액공제 계산기 UI. 한국 세법 전용이라 한국어 라벨을 직접 쓴다. */ -}}
 <div id="iq-pension" class="iq-tool" data-copied-msg="{{ i18n "calc_share_copied" }}">
+  <p class="iq-note">근로소득자의 일반 납입 기준입니다. ISA 만기자금 전환 납입, 퇴직소득·특수 납입, 종합소득 기준 구간은 계산하지 않습니다. 공제액은 산출세액 한도 내에서만 적용되며 실제 환급액과 다릅니다.</p>
 
   <div class="iq-tool__grid">
     <div class="iq-field">
@@ -25,7 +26,7 @@
   <div id="iq-result" class="iq-result" aria-live="polite" hidden>
     <div class="iq-result__title">{{ i18n "calc_result_title" }}</div>
     <div class="iq-result__cards">
-      <div class="iq-card"><div class="iq-card__label">예상 환급액</div><div class="iq-card__value" id="iq-res-refund">–</div></div>
+      <div class="iq-card"><div class="iq-card__label">세액공제액 (산출세액에서 차감)</div><div class="iq-card__value" id="iq-res-refund">–</div></div>
       <div class="iq-card"><div class="iq-card__label">적용 공제율</div><div class="iq-card__value" id="iq-res-rate">–</div></div>
       <div class="iq-card"><div class="iq-card__label">공제 대상 납입액</div><div class="iq-card__value" id="iq-res-eligible">–</div></div>
     </div>

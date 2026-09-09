@@ -8,7 +8,7 @@
   var copiedMsg = root.getAttribute("data-copied-msg") || "Copied";
   var storeKey = "iq-pension";
 
-  /* 2026 기준. 조세특례제한법 §86의4 / 소득세법 §59의3.
+  /* 2026 기준. 소득세법 §59의3.
      법 개정 시 이 블록과 partial 의 안내 문구를 함께 고친다. */
   var PENSION_CAP = 6000000;   // 연금저축 단독 한도
   var TOTAL_CAP = 9000000;     // 연금저축 + IRP 합산 한도
@@ -46,12 +46,12 @@
     var s = currentState();
     var rate = s.s <= SALARY_THRESHOLD ? RATE_HIGH : RATE_LOW;
     var el = eligible(s.p, s.i);
-    var refund = Math.round(el.total * rate);
+    var credit = Math.round(el.total * rate);
     var paid = Math.max(s.p, 0) + Math.max(s.i, 0);
     var wasted = Math.max(paid - el.total, 0);
     var room = Math.max(TOTAL_CAP - el.total, 0);
 
-    $("iq-res-refund").textContent = fmt(refund);
+    $("iq-res-refund").textContent = fmt(credit);
     $("iq-res-rate").textContent = (rate * 100).toFixed(1) + "%";
     $("iq-res-eligible").textContent = fmt(el.total);
 
@@ -69,10 +69,10 @@
     } else if (room > 0) {
       note.textContent =
         "한도가 " + fmt(room) + " 남아 있습니다. 추가로 채우면 " +
-        fmt(Math.round(room * rate)) + "을 더 돌려받습니다.";
+        fmt(Math.round(room * rate)) + "의 세액공제를 더 받을 수 있습니다.";
       note.hidden = false;
     } else {
-      note.textContent = "한도를 모두 채웠습니다. 이 소득 구간에서 받을 수 있는 최대 환급액입니다.";
+      note.textContent = "한도를 모두 채웠습니다. 이 소득 구간에서 받을 수 있는 최대 세액공제액입니다.";
       note.hidden = false;
     }
 

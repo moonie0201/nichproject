@@ -1,0 +1,63 @@
+{{- define "main" }}
+{{- /* 유료 서비스 페이지. tools/single.html 의 머리 부분만 가져오고 광고·방법론·관련글은 뺀다.
+       widget: "rebalance" 인 페이지에만 데모 위젯·설치 가이드를 붙인다 (video.md 등 형제 페이지는 본문만). */ -}}
+{{- $isWidget := eq .Params.widget "rebalance" -}}
+{{- /* 판매 파일 3개. 구매자가 URL 을 고정해 쓰므로 fingerprint 를 붙이지 않는다. Hugo 의 minify 는 이름에 .min 을 박고 Copy 로도 안 벗겨져서, JS 는 js.Build(esbuild) 로 압축하고 CSS 는 원본 그대로 낸다(3KB).
+       if 블록 밖에서 정의해야 아래에서 보인다 — Permalink 를 부르지 않으면 발행되지 않으므로 video.md 에는 영향 없다. */ -}}
+{{- $wcss := resources.Get "css/tools.css" | resources.Copy "widgets/rebalance/rebalance-widget.css" }}
+{{- $wjs := slice (resources.Get "js/tools/calc-core.js") (resources.Get "js/tools/portfolio-rebalance.js") | resources.Concat "widgets/rebalance/_concat.js" | js.Build (dict "targetPath" "widgets/rebalance/rebalance-widget.js" "minify" true) }}
+{{- if $isWidget }}
+<link rel="stylesheet" href="{{ $wcss.RelPermalink }}">
+<script defer src="{{ $wjs.RelPermalink }}"></script>
+{{- end }}
+
+<article class="post-single">
+  <header class="post-header">
+    {{ partial "breadcrumbs.html" . }}
+    <h1 class="post-title entry-hint-parent">{{ .Title }}</h1>
+    {{- if .Description }}
+    <div class="post-description">{{ .Description }}</div>
+    {{- end }}
+    {{- if not (.Param "hideMeta") }}
+    <div class="post-meta">{{- partial "post_meta.html" . -}}</div>
+    {{- end }}
+  </header>
+
+  {{- if $isWidget }}
+  {{- $snippet := readFile "static/widgets/rebalance/snippet.html" }}
+  <h2>데모 — 브랜드 스킨을 눌러 보세요</h2>
+  <div class="iq-tool__actions" style="margin-bottom:0">
+    <button type="button" class="iq-btn iq-btn--ghost" data-skin="InvestIQs 블루|#2563eb|#d1d5db|#fafafa|#fff|#f3f4f6">InvestIQs 블루</button>
+    <button type="button" class="iq-btn iq-btn--ghost" data-skin="예시 브랜드 오렌지|#ea580c|#fdba74|#fff7ed|#fff|#ffedd5">예시 브랜드 오렌지</button>
+  </div>
+  {{ $snippet | safeHTML }}
+  <script>
+  /* 스킨 버튼: 위젯 설정은 CSS 변수 5개와 제목 한 줄뿐이라는 것을 보여준다. */
+  document.querySelectorAll("[data-skin]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var p = b.getAttribute("data-skin").split("|"), w = document.getElementById("iq-rebalance");
+      ["--primary", "--border", "--entry", "--theme", "--code-bg"].forEach(function (k, i) { w.style.setProperty(k, p[i + 1]); });
+      document.getElementById("iq-rb-brand").textContent = p[0] + " 포트폴리오 리밸런싱 계산기";
+    });
+  });
+  </script>
+
+  <h2>설치 가이드</h2>
+  <p>아래 코드를 원하는 페이지에 그대로 붙여넣습니다. CSS 변수 5개와 <code>&lt;h3&gt;</code> 의 이름만 바꾸면 브랜드가 적용됩니다.
+     <code>&lt;link&gt;</code>·<code>&lt;script&gt;</code> 는 페이지당 한 번만 넣습니다.</p>
+  {{- /* 가이드는 실제 snippet 파일을 escape 해 넣는다 — 손으로 복사한 사본이 원본과 어긋나는 일이 없게. */ -}}
+  <pre><code>&lt;link rel="stylesheet" href="{{ $wcss.Permalink }}"&gt;
+{{ $snippet | htmlEscape }}
+&lt;script defer src="{{ $wjs.Permalink }}"&gt;&lt;/script&gt;</code></pre>
+  <p>다운로드:
+    <a href="{{ $wjs.RelPermalink }}" download>rebalance-widget.js</a> ·
+    <a href="{{ $wcss.RelPermalink }}" download>rebalance-widget.css</a> ·
+    <a href="/widgets/rebalance/snippet.html" download>snippet.html</a>
+    — 구매 후에는 세 파일을 귀사 서버에 올려 경로만 바꾸면 됩니다.</p>
+  {{- end }}
+
+  {{- if .Content }}
+  <div class="post-content md-content">{{ .Content }}</div>
+  {{- end }}
+</article>
+{{- end }}

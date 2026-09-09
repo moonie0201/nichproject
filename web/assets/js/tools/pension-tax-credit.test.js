@@ -99,4 +99,17 @@ r = run({ salary: 5000, pension: -100, irp: -50 });
 assert.strictEqual(r.eligible, 0);
 assert.strictEqual(r.wasted, 0);
 
+/* "환급" 은 산출세액·기납부세액에 달린 결과라 이 계산기가 약속할 수 없다.
+   결과 문구와 소스 어디에도 환급/돌려받 이 없어야 한다. */
+[
+  { salary: 5000, pension: 600, irp: 300 },
+  { salary: 5000, pension: 900, irp: 0 },
+  { salary: 5000, pension: 600, irp: 100 },
+  { salary: 5000, pension: 0, irp: 0 },
+].forEach((c) => {
+  const n = run(c).note;
+  assert.ok(!/환급|돌려받/.test(n), "결과 문구에 환급 표현: " + n);
+});
+assert.ok(!/환급|돌려받/.test(fs.readFileSync(SRC, "utf8")), "소스에 환급 표현이 남아 있다");
+
 console.log("pension-tax-credit: 모든 검증 통과");

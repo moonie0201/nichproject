@@ -23,6 +23,8 @@ other = "Estimated result (based on assumptions)"
 other = "Annual dividend"
 [res_monthly_div]
 other = "Monthly dividend"
+[res_monthly_div_avg]
+other = "Monthly average (annual ÷ 12)"
 [res_cumulative_div]
 other = "Cumulative dividends"
 [res_final_value]

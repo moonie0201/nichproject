@@ -241,6 +241,38 @@ t("portfolioIncome: NaN/zero-safe — no divide-by-zero, all finite", () => {
   assert.equal(r.blendedYieldPct, 0);
 });
 
+/* ---- portfolioIncome 복구 (2026-09-10) — 0원·빈 티커·음수·비중합·통화 ---- */
+t("portfolioIncome: 0원 포지션 — totals 0, NaN 없음", () => {
+  const r = IQ.portfolioIncome({ positions: [{ ticker: "SCHD", amountUsd: 0 }], tickerData: TDP });
+  assert.equal(r.totalAmountUsd, 0); assert.equal(r.totalAnnualDivUsd, 0); assert.equal(r.monthlyDivUsd, 0);
+  finite(r.blendedYieldPct); finite(r.blendedExpensePct); finite(r.rows[0].weightPct);
+});
+t("portfolioIncome: 빈 티커 행 — annualDiv 0, 비중은 계산", () => {
+  const r = IQ.portfolioIncome({ positions: [{ ticker: "", amountUsd: 5000 }, { ticker: "SCHD", amountUsd: 5000 }], tickerData: TDP });
+  assert.equal(r.rows[0].annualDivUsd, 0);
+  near(r.rows[0].weightPct, 50, 0.001);
+});
+t("portfolioIncome: 음수 금액은 0 으로", () => {
+  const r = IQ.portfolioIncome({ positions: [{ ticker: "SCHD", amountUsd: -100 }, { ticker: "VYM", amountUsd: 100 }], tickerData: TDP });
+  assert.equal(r.rows[0].amountUsd, 0);
+  assert.equal(r.totalAmountUsd, 100);
+});
+t("portfolioIncome: 비중 합 ≈100 (3333/3333/3334), 총액 0 이면 0", () => {
+  const r = IQ.portfolioIncome({ positions: [
+    { ticker: "SCHD", amountUsd: 3333 }, { ticker: "JEPI", amountUsd: 3333 }, { ticker: "VYM", amountUsd: 3334 }], tickerData: TDP });
+  near(r.rows.reduce((a, x) => a + x.weightPct, 0), 100, 1e-9);
+  const z = IQ.portfolioIncome({ positions: [{ ticker: "SCHD", amountUsd: 0 }, { ticker: "VYM", amountUsd: 0 }], tickerData: TDP });
+  assert.equal(z.rows.reduce((a, x) => a + x.weightPct, 0), 0);
+});
+t("currency: KRW 표기는 ₩ 이고 소수점이 없다", () => {
+  const s = IQ.formatMoney(IQ.convert(533, "KRW", { KRW: 1341.67 }), "KRW");
+  assert.ok(s.includes("₩"), s); assert.ok(!s.includes("."), s);
+});
+t("safeCurrency: 환율 없으면 USD, 있으면 유지", () => {
+  assert.equal(IQ.safeCurrency("KRW", { USD: 1 }), "USD");
+  assert.equal(IQ.safeCurrency("KRW", { KRW: 1 }), "KRW");
+});
+
 /* ---- IQ.parseWatchlist / IQ.serializeWatchlist ---- */
 const VALID = ["SCHD", "VYM", "JEPI", "JEPQ", "QYLD", "VOO", "SPY"];
 
