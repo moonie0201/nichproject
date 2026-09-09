@@ -2,7 +2,7 @@
 title: "레버리지 ETF TQQQ, 3배가 2배보다 못한 이유"
 date: 2026-04-23
 lastmod: 2026-04-23
-draft: false
+draft: true  # [2026-09-09] 검증 실패로 비공개
 reviewed: false
 reviewedBy: "편집자 미검토 — AI 자동 발행"
 analysis_confidence: "medium"

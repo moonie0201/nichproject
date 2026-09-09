@@ -2,7 +2,7 @@
 title: "월배당 ETF 리스크 및 변동성 분석: JEPQ vs JEPI 배당률과 총수익률의 역설"
 date: 2026-05-18
 lastmod: 2026-05-18
-draft: false
+draft: true  # [2026-09-09] 검증 실패로 비공개
 description: "월배당 ETF인 JEPQ와 JEPI의 실시간 펀더멘털 데이터를 바탕으로 배당률과 총수익률의 역설을 심층 분석합니다. 커버드콜 전략의 숨겨진 변동성 리스크와 장기 자본 배분 팩터를 리서치 관점에서 검증합니다."
 keywords: "월배당 ETF, 월배당 ETF 비교 분석, JEPI JEPQ 수익률 차이, 커버드콜 구조적 리스크, JEPQ 10% 배당수익률 지속성, ISA 계좌 배당투자"
 primary_keyword: "월배당 ETF"

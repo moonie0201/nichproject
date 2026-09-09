@@ -2,7 +2,7 @@
 title: "SCHD 배당성장률 10년 추이: 배당 ETF 신화와 데이터의 거리"
 date: 2026-05-16
 lastmod: 2026-05-16
-draft: false
+draft: true  # [2026-09-09] 검증 실패로 비공개
 description: "SCHD 배당성장률 10년 추이를 VIG와 비교 분석. 3.29% 배당수익률의 실체와 5년 총수익 격차, 배당 ETF 신화의 허점을 수치로 검증한다."
 keywords: "SCHD, SCHD 배당성장률 10년 추이, SCHD VIG 비교, 배당ETF 배당수익률 극대화, SCHD 분기배당 추이, 미국 배당ETF 장기투자"
 primary_keyword: "SCHD"

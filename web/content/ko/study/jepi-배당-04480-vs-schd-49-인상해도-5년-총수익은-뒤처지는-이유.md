@@ -2,7 +2,7 @@
 title: "JEPI vs SCHD 5년 총수익, 배당률의 함정"
 date: 2026-05-14
 lastmod: 2026-05-14
-draft: false
+draft: true  # [2026-09-09] 검증 실패로 비공개
 description: "JEPI 분기 배당 $0.4480 발표, 전년 대비 +4.9% 인상. 배당수익률 8.29% vs SCHD 3.29%, 5년 총수익·P/E·52주 위치 데이터 비교 분석."
 keywords: "JEPI, JEPI 배당 얼마, JEPI SCHD 비교, JEPI 배당수익률 지속 가능, JEPI 분기 배당 2026, 커버드콜 ETF 총수익 비교"
 primary_keyword: "JEPI"

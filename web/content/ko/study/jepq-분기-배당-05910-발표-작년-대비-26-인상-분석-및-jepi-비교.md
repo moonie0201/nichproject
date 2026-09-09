@@ -2,7 +2,7 @@
 title: "JEPQ 분기 배당 $0.5910 발표: 작년 대비 2.6% 인상 분석 및 JEPI 비교"
 date: 2026-05-08
 lastmod: 2026-07-27
-draft: false
+draft: true  # [2026-09-09] 검증 실패로 비공개
 reviewed: true
 description: "JEPQ 분기 배당 $0.5910 발표와 작년 대비 2.6% 인상률을 분석합니다. JEPQ 배당, 수익률, JEPI와의 비교, 투자 전략 및 위험 요소를 데이터 기반으로 심층 분석합니다."
 keywords: "JEPQ, JEPQ 배당 성장률, JEPI JEPQ 비교"
