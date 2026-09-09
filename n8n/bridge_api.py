@@ -57,6 +57,12 @@ def _truthy(value) -> bool:
     return False
 
 
+# 영상 캐시는 nichproject 아래다. 한때 WORKSPACE 아래를 봤는데 그런 경로가
+# 없어 list_videoed_slugs 가 늘 빈 집합을 돌려줬고, "이미 영상화된 slug 제외"
+# 가 아무것도 제외하지 않았다. 같은 글이 5~12일 연속 업로드됐고(SCHD 12회,
+# ISA 만기 10회) 조회수가 151 → 1 로 무너졌다. (2026-09-07)
+VIDEO_CACHE_DIR = NICHPROJECT / ".omc" / "video_cache"
+
 ADSENSE_REVIEW_FLAG = NICHPROJECT / ".adsense_review"
 
 
@@ -664,7 +670,7 @@ def run_shorts_auto_latest(lang: str = "ko", privacy: str = "public", dry_run: b
     from auto_publisher.shorts_auto import find_latest_publishable_slug, list_videoed_slugs
 
     content_root = NICHPROJECT / "web" / "content"
-    video_cache = WORKSPACE / ".omc" / "video_cache"
+    video_cache = VIDEO_CACHE_DIR
     done = list_videoed_slugs(video_cache)
 
     # 사이트에 살아있는 글만 소재로 쓴다. 심사 모드가 영상 경로를 통과시키는
