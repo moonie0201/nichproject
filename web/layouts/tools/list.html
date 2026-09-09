@@ -44,7 +44,6 @@
 -}}
 {{- $L := index $labels $lang | default (index $labels "en") }}
 
-{{- $genCalcTools := slice "dca-calculator" "fire-calculator" "fee-calculator" "etf-fee-calculator" "inflation-calculator" }}
 {{- $portTools    := slice "portfolio-rebalance" "portfolio-income" }}
 
 {{- $allTools  := where site.RegularPages "Type" "tools" }}

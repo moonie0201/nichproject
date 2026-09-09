@@ -2,11 +2,11 @@
 {{- $lang := site.Language.Lang }}
 {{- /* per-language UI labels (avoid extra i18n round-trip) */ -}}
 {{- $labels := dict
-  "ko" (dict "cta" "투자 계산기 전체 보기 →" "tools" "인기 투자 도구" "research" "대표 리서치" "latest" "최신 분석" "market" "오늘의 시황" "more" "도구 전체 보기")
-  "en" (dict "cta" "Browse all calculators →" "tools" "Popular tools" "research" "Featured research" "latest" "Latest analysis" "market" "Today's market" "more" "See all tools")
-  "ja" (dict "cta" "計算機をすべて見る →" "tools" "人気の投資ツール" "research" "注目のリサーチ" "latest" "最新の分析" "market" "本日の市況" "more" "ツール一覧")
-  "vi" (dict "cta" "Xem tất cả công cụ →" "tools" "Công cụ phổ biến" "research" "Nghiên cứu nổi bật" "latest" "Phân tích mới nhất" "market" "Thị trường hôm nay" "more" "Tất cả công cụ")
-  "id" (dict "cta" "Lihat semua kalkulator →" "tools" "Alat populer" "research" "Riset unggulan" "latest" "Analisis terbaru" "market" "Pasar hari ini" "more" "Semua alat")
+  "ko" (dict "cta" "투자 계산기 전체 보기 →" "tools" "인기 투자 도구" "research" "대표 리서치" "latest" "최신 분석" "more" "도구 전체 보기")
+  "en" (dict "cta" "Browse all calculators →" "tools" "Popular tools" "research" "Featured research" "latest" "Latest analysis" "more" "See all tools")
+  "ja" (dict "cta" "計算機をすべて見る →" "tools" "人気の投資ツール" "research" "注目のリサーチ" "latest" "最新の分析" "more" "ツール一覧")
+  "vi" (dict "cta" "Xem tất cả công cụ →" "tools" "Công cụ phổ biến" "research" "Nghiên cứu nổi bật" "latest" "Phân tích mới nhất" "more" "Tất cả công cụ")
+  "id" (dict "cta" "Lihat semua kalkulator →" "tools" "Alat populer" "research" "Riset unggulan" "latest" "Analisis terbaru" "more" "Semua alat")
 -}}
 {{- $L := index $labels $lang | default (index $labels "en") }}
 {{- $toolsUrl := "tools/" | relLangURL }}
@@ -25,12 +25,17 @@
     <a class="iq-home-section__more" href="{{ $toolsUrl }}">{{ $L.more }}</a>
   </div>
   <div class="iq-tool-grid">
+    {{- /* 실제 페이지가 있을 때만 카드 렌더 — draft 로 내린 도구 카드가 404 로 남았던 사고 방지 (2026-09).
+           GetPage 경로는 현재 언어 contentDir 기준이라 언어 프리픽스를 벗겨야 한다 (header.html 참조). */ -}}
     {{- range . }}
-    <a class="iq-tool-card" href="{{ .url }}">
-      <span class="iq-tool-card__ico" aria-hidden="true">{{ .icon }}</span>
-      <span class="iq-tool-card__title">{{ .title }}</span>
-      <span class="iq-tool-card__desc">{{ .desc }}</span>
+    {{- $card := . }}
+    {{- with site.GetPage (strings.TrimPrefix (printf "/%s" $lang) $card.url) }}
+    <a class="iq-tool-card" href="{{ .RelPermalink }}">
+      <span class="iq-tool-card__ico" aria-hidden="true">{{ $card.icon }}</span>
+      <span class="iq-tool-card__title">{{ $card.title }}</span>
+      <span class="iq-tool-card__desc">{{ $card.desc }}</span>
     </a>
+    {{- end }}
     {{- end }}
   </div>
 </section>
@@ -68,19 +73,6 @@
     </a>
     {{- end }}
   </div>
-</section>
-{{- end }}
-
-{{- /* market dashboards — 날짜별 글 목록이 아니라 갱신되는 대시보드 링크 */ -}}
-{{- $market := where site.RegularPages "Section" "market" }}
-{{- with $market }}
-<section class="iq-home-section">
-  <h2>{{ $L.market }}</h2>
-  <ul class="iq-market-strip">
-    {{- range . }}
-    <li><a href="{{ .RelPermalink }}">{{ .Title }}</a> <time>{{ .Lastmod.Format "2006-01-02" }}</time></li>
-    {{- end }}
-  </ul>
 </section>
 {{- end }}
 

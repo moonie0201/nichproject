@@ -3,7 +3,7 @@ title: "해외주식 양도소득세 계산기 — 250만원 공제 후 실제 �
 description: "해외주식·ETF의 연간 실현 손익을 넣으면 손익통산과 250만원 기본공제를 반영한 실제 납부세액을 계산합니다. 세율 22%(양도소득세 20% + 지방소득세) 기준."
 date: 2026-09-02T00:00:00+09:00
 lastmod: 2026-09-02T00:00:00+09:00
-draft: false
+draft: true  # [2026-09-09] 세법 서술 검증 전까지 비공개
 type: "tools"
 tool: "overseas-capital-gains"
 schema: "Article"

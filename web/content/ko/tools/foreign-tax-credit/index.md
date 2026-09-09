@@ -3,7 +3,7 @@ title: "해외 배당 이중과세 계산기 — 미국에서 15% 뗐는데 한�
 description: "해외 배당금과 현지 원천징수세율을 넣으면 국내에 추가로 낼 세금과, 돌려받지 못하고 사라지는 외국납부세액을 계산합니다. 금융소득 2,000만원 기준도 함께 확인합니다."
 date: 2026-09-02T00:00:00+09:00
 lastmod: 2026-09-02T00:00:00+09:00
-draft: false
+draft: true  # [2026-09-09] 세법 서술 검증 전까지 비공개
 type: "tools"
 tool: "foreign-tax-credit"
 schema: "Article"

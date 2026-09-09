@@ -26,6 +26,12 @@
 /en/study/jepi-quarterly-dividend-raised-103-yet-growth-stagnation-signals-ca/ /en/study/jepi-quarterly-dividend-hike-103-yet-growth-stagnation-signals-cau/ 301
 /en/study/tqqqs-5-year-drawdown-and-volatility-breakdown-where-3x-lagged-2x/ /en/study/tqqq-five-year-drawdown-and-volatility-decomposition-when-3x-trails-2x/ 301
 
+# 세법 검증 전까지 보류한 세금 도구 3종 (2026-09-10). draft 로 내리면서 링크만 남아
+# 404 였다. 검증 후 복귀할 수 있어 301 이 아니라 302.
+/ko/tools/overseas-capital-gains/ /ko/tools/ 302
+/ko/tools/financial-income-threshold/ /ko/tools/ 302
+/ko/tools/foreign-tax-credit/ /ko/tools/ 302
+
 /tiktok-callback/* /tiktok-callback/index.html 200
 /tiktok-callback /tiktok-callback/index.html 200
 

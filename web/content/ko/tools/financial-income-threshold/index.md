@@ -3,7 +3,7 @@ title: "금융소득 2,000만원 기준선 점검기 — 종합과세와 피부�
 description: "배당·ETF 분배금과 이자소득을 넣으면 금융소득 종합과세 기준선과 피부양자 소득요건 기준선을 각각 넘었는지 확인합니다. 자격 판정이 아닌 기준선 점검 도구입니다."
 date: 2026-09-02T00:00:00+09:00
 lastmod: 2026-09-02T00:00:00+09:00
-draft: false
+draft: true  # [2026-09-09] 세법 서술 검증 전까지 비공개
 type: "tools"
 tool: "financial-income-threshold"
 schema: "Article"
