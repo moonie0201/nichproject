@@ -123,7 +123,8 @@ def srt_to_kinetic_ass(srt_text: str, fontsize: int = 80,
         for i, chunk in enumerate(chunks):
             cs = start + i * per_chunk_dur
             ce = cs + per_chunk_dur
-            chunk_text = " ".join(chunk).replace(",", "،").replace("\n", " ")
+            # 쉼표는 Text 가 마지막 필드라 그대로 둬도 된다. 예전엔 U+060C 로 바꿔 화면에 아랍 쉼표가 찍혔다.
+            chunk_text = " ".join(chunk).replace("\n", " ")
             dialogues.append(
                 f"Dialogue: 0,{_seconds_to_ass_ts(cs)},"
                 f"{_seconds_to_ass_ts(ce)},Default,,0,0,0,,{chunk_text}"

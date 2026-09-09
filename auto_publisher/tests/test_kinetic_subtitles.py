@@ -98,3 +98,13 @@ def test_build_kinetic_ass_or_skip_enabled_returns_ass(monkeypatch):
     result = build_kinetic_ass_or_skip(SAMPLE_SRT)
     assert result is not None
     assert "Dialogue:" in result
+
+
+def test_srt_to_kinetic_ass_keeps_ascii_comma():
+    """ASS Dialogue 의 Text 는 마지막 필드라 쉼표가 합법 — 아랍 쉼표(U+060C)로 바꾸면 화면에 그대로 찍힌다."""
+    from auto_publisher.kinetic_subtitles import srt_to_kinetic_ass
+    srt = "1\n00:00:00,000 --> 00:00:02,000\n오늘은, 정리합니다\n"
+    ass = srt_to_kinetic_ass(srt, words_per_chunk=2)
+    dialogues = [l for l in ass.splitlines() if l.startswith("Dialogue:")]
+    assert any("오늘은," in l for l in dialogues)
+    assert "،" not in ass
