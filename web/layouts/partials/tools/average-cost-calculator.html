@@ -1,0 +1,63 @@
+{{- /* 평단가(물타기) 계산기 UI. 순수 산술 — 환율·티커 데이터를 쓰지 않으므로
+       iq-fx 블록이 없다. 통화 선택은 표시 형식(₩/$·소수 자리)만 바꾼다. */ -}}
+{{- $defCur := "USD" -}}
+{{- if eq site.Language.Lang "ko" }}{{ $defCur = "KRW" }}{{ end }}
+
+<div id="iq-avgcost" class="iq-tool"
+     data-currency="{{ $defCur }}"
+     data-copied-msg="{{ i18n "calc_share_copied" }}"
+     data-lbl-price="{{ i18n "ac_buy_price" }}"
+     data-lbl-qty="{{ i18n "ac_buy_qty" }}"
+     data-lbl-remove="{{ i18n "pf_remove" }}">
+
+  <div class="iq-tool__grid">
+    <div class="iq-field">
+      <label for="iq-ac-p0">{{ i18n "ac_hold_price" }}</label>
+      <input type="number" id="iq-ac-p0" min="0" step="any" value="50000">
+    </div>
+    <div class="iq-field">
+      <label for="iq-ac-q0">{{ i18n "ac_hold_qty" }}</label>
+      <input type="number" id="iq-ac-q0" min="0" step="any" value="100">
+    </div>
+    <div class="iq-field">
+      <label for="iq-ac-cur">{{ i18n "ac_current_price" }}</label>
+      <input type="number" id="iq-ac-cur" min="0" step="any" value="30000">
+    </div>
+    <div class="iq-field">
+      <label for="iq-ac-target">{{ i18n "ac_target_avg" }}</label>
+      <input type="number" id="iq-ac-target" min="0" step="any" value="">
+    </div>
+    <div class="iq-field">
+      <label for="iq-ac-currency">{{ i18n "calc_currency" }}</label>
+      <select id="iq-ac-currency">
+        <option value="KRW">KRW (₩)</option>
+        <option value="USD">USD ($)</option>
+      </select>
+    </div>
+  </div>
+
+  <h3>{{ i18n "ac_buys_title" }}</h3>
+  <div id="iq-ac-rows">
+    {{- /* rows rendered by JS */ -}}
+  </div>
+
+  <div class="iq-tool__actions">
+    <button type="button" id="iq-ac-add" class="iq-btn iq-btn--ghost">{{ i18n "pf_add_row" }}</button>
+    <button type="button" id="iq-ac-calc" class="iq-btn">{{ i18n "calc_button" }}</button>
+    <button type="button" id="iq-ac-reset" class="iq-btn iq-btn--ghost">{{ i18n "calc_reset" }}</button>
+    <button type="button" id="iq-ac-share" class="iq-btn iq-btn--ghost">{{ i18n "calc_share" }}</button>
+  </div>
+
+  <div id="iq-ac-result" class="iq-result" aria-live="polite" hidden>
+    <div class="iq-result__title">{{ i18n "calc_result_title" }}</div>
+    <div class="iq-result__cards">
+      <div class="iq-card"><div class="iq-card__label">{{ i18n "ac_res_avg" }}</div><div class="iq-card__value" id="iq-ac-avg">–</div></div>
+      <div class="iq-card"><div class="iq-card__label">{{ i18n "ac_res_qty" }}</div><div class="iq-card__value" id="iq-ac-qty">–</div></div>
+      <div class="iq-card"><div class="iq-card__label">{{ i18n "ac_res_cost" }}</div><div class="iq-card__value" id="iq-ac-cost">–</div></div>
+      <div class="iq-card"><div class="iq-card__label">{{ i18n "ac_res_pnl" }}</div><div class="iq-card__value" id="iq-ac-pnl">–</div></div>
+    </div>
+    <p id="iq-ac-warn" class="iq-note" hidden></p>
+    <p class="iq-note"><strong>{{ i18n "ac_res_goal" }}</strong> <span id="iq-ac-goal">–</span></p>
+    <div class="iq-disclaimer">{{ i18n "calc_disclaimer" }}</div>
+  </div>
+</div>

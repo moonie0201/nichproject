@@ -5,6 +5,7 @@ ko:
   - { title: "ETF 수수료 비교", url: "/ko/tools/etf-fee-calculator/", icon: "⚖️", desc: "0.03% vs 0.6%, 30년 복리 격차" }
   - { title: "포트폴리오 리밸런싱", url: "/ko/tools/portfolio-rebalance/", icon: "🧩", desc: "목표 비중까지 매매 금액 계산" }
   - { title: "워치리스트", url: "/ko/tools/watchlist/", icon: "⭐", desc: "관심 티커 저장·비교(브라우저 저장)" }
+  - { title: "평단가(물타기) 계산기", url: "/ko/tools/average-cost-calculator/", icon: "🧮", desc: "추가 매수 후 평단가·목표 평단가 역산" }
 en:
   - { title: "Dollar-Cost Averaging Calculator", url: "/en/tools/dca-calculator/", icon: "📈", desc: "How much your monthly investing becomes in N years" }
   - { title: "FIRE / Target Calculator", url: "/en/tools/fire-calculator/", icon: "🔥", desc: "Years to financial independence" }

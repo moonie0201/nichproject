@@ -14,6 +14,7 @@
   "compare"             "annual_dividend = amount × yield ; 비교는 동일 투자금액 기준의 명목 배당 흐름"
   "portfolio-rebalance" "target_value = total × target_weight ; trade = target_value − current_value ; drift = current_weight − target_weight"
   "portfolio-income"    "blended_yield = Σ(amountᵢ × yieldᵢ) ÷ Σ amountᵢ ; blended_expense = Σ(amountᵢ × expenseᵢ) ÷ Σ amountᵢ"
+  "average-cost-calculator" "new_avg = (p₀ × q₀ + Σ pᵢ × qᵢ) ÷ (q₀ + Σ qᵢ) ; 목표 역산: n = q × (avg − target) ÷ (target − p), 단 p < target < avg"
 }}
 {{- $formula := index $formulas $tool }}
 
@@ -178,6 +179,10 @@
     {{- $ex = cond $isKo
         "SCHD 6,000 USD(배당률 3.25%)와 JEPI 4,000 USD(8.45%)를 담으면 연 배당은 195 + 338 = 533 USD이고, 가중 배당률은 533 ÷ 10,000 = 5.33%입니다. 가중 운용보수도 같은 방식(금액 가중 평균)으로 계산합니다."
         "Holding 6,000 USD of SCHD (3.25% yield) and 4,000 USD of JEPI (8.45%) gives 195 + 338 = 533 USD of annual dividends, so the blended yield is 533 ÷ 10,000 = 5.33%. The blended expense ratio is computed the same way — weighted by amount." }}
+  {{- else if eq $tool "average-cost-calculator" }}
+    {{- $ex = cond $isKo
+        "평단가 50,000원에 100주를 들고 있는데 40,000원에 100주를 더 사면 (50,000×100 + 40,000×100) ÷ 200 = 45,000원이 됩니다. 목표 평단가를 42,000원으로 두고 현재가가 30,000원이라면 필요한 추가 수량은 100 × (50,000−42,000) ÷ (42,000−30,000) = 66.67주, 즉 67주(약 201만 원)입니다."
+        "Holding 100 shares at an average cost of 50,000 and buying 100 more at 40,000 gives (50,000×100 + 40,000×100) ÷ 200 = 45,000. To reach a 42,000 target average while the price is 30,000, you need 100 × (50,000−42,000) ÷ (42,000−30,000) = 66.67 shares — 67 shares, about 2,010,000." }}
   {{- else if eq $tool "watchlist" }}
     {{- $ex = cond $isKo
         "이 페이지는 계산 도구가 아니라 비교용 목록입니다. 선택한 티커의 배당률·운용보수·수익률을 한 표에 모아 보여주며, 목록은 브라우저(localStorage)에만 저장되고 URL의 ?w= 파라미터로 공유할 수 있습니다. 계정이나 서버 저장은 없습니다."

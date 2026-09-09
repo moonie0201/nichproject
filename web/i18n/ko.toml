@@ -181,3 +181,29 @@ other = "초기화"
 other = "종목명"
 [wl_risk]
 other = "리스크 메모"
+
+# 평단가(물타기) 계산기
+[ac_hold_price]
+other = "보유 평단가"
+[ac_hold_qty]
+other = "보유 수량"
+[ac_current_price]
+other = "현재 가격"
+[ac_target_avg]
+other = "목표 평단가 (선택)"
+[ac_buys_title]
+other = "추가 매수"
+[ac_buy_price]
+other = "매수 가격"
+[ac_buy_qty]
+other = "매수 수량"
+[ac_res_avg]
+other = "새 평단가"
+[ac_res_qty]
+other = "총 수량"
+[ac_res_cost]
+other = "총 매입금액"
+[ac_res_pnl]
+other = "현재가 대비 손익률"
+[ac_res_goal]
+other = "목표 평단가까지"

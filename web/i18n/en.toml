@@ -181,3 +181,29 @@ other = "Reset"
 other = "Name"
 [wl_risk]
 other = "Risk note"
+
+# Average cost (averaging down) calculator
+[ac_hold_price]
+other = "Current average cost"
+[ac_hold_qty]
+other = "Shares held"
+[ac_current_price]
+other = "Current price"
+[ac_target_avg]
+other = "Target average cost (optional)"
+[ac_buys_title]
+other = "Additional buys"
+[ac_buy_price]
+other = "Buy price"
+[ac_buy_qty]
+other = "Quantity"
+[ac_res_avg]
+other = "New average cost"
+[ac_res_qty]
+other = "Total shares"
+[ac_res_cost]
+other = "Total cost"
+[ac_res_pnl]
+other = "Gain/loss vs current price"
+[ac_res_goal]
+other = "To reach the target"
