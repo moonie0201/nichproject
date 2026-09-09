@@ -1,7 +1,7 @@
 ---
 title: "데이터 및 계산 방법론 (Methodology)"
 description: "InvestIQs 계산기의 산식, 데이터 출처, 검증 방식과 한계를 공개합니다. 사람이 검수하지 않는 부분은 그렇다고 밝힙니다."
-date: 2026-09-10
+date: 2026-09-10T00:00:00+09:00
 draft: false
 layout: "about"
 ---
