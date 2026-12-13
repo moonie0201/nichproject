@@ -1,5 +1,5 @@
 ---
-title: "Traditional IRA vs 401(k) Tax Shield Data: Income Bracket Simulation a"
+title: "Traditional IRA vs 401(k) Tax Shield Data: Income Bracket Simulation and Liquidity Trade-offs"
 date: 2026-05-25
 lastmod: 2026-05-25
 draft: false

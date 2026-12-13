@@ -1,5 +1,5 @@
 ---
-title: "Emergency Fund Allocation: How 4-6 Months of Expenses Optimizes Cash D"
+title: "Emergency Fund Allocation: How 4-6 Months of Expenses Prevents Forced Selling"
 date: 2026-06-25
 lastmod: 2026-06-25
 draft: false

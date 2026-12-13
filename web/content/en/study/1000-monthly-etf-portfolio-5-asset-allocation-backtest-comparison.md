@@ -1,5 +1,5 @@
 ---
-title: "$1,000 Monthly ETF Portfolio: 5-Asset Allocation Backtest Comparison ("
+title: "$1,000 Monthly ETF Portfolio: 5-Asset Allocation Backtest Comparison (2020–2026)"
 date: 2026-06-11
 lastmod: 2026-06-11
 draft: false

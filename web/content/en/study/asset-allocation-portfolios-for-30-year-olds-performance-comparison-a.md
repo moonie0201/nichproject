@@ -1,5 +1,5 @@
 ---
-title: "Asset Allocation Portfolios for 30-Year-Olds: Performance Comparison a"
+title: "Asset Allocation Portfolios for 30-Year-Olds: Performance Comparison and Fee Impact"
 date: 2026-06-17
 lastmod: 2026-06-17
 draft: false

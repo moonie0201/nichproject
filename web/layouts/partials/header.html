@@ -96,6 +96,11 @@
                 "fit"      "금융소득 기준선"
                 "dividend" "배당 ETF 계산기"
                 "dca"      "범용 계산기"
+                "avgcost"  "평단가(물타기) 계산기"
+                "fire"     "FIRE 계산기"
+                "etffee"   "ETF 수수료 비교"
+                "inflation" "인플레이션 계산기"
+                "income"   "포트폴리오 인컴"
                 "compare"  "티커 비교"
                 "portfolio" "포트폴리오"
                 "watchlist" "워치리스트"
@@ -104,6 +109,10 @@
             "en" (dict
                 "dividend" "Dividend ETF Calculator"
                 "dca"      "DCA Calculator"
+                "fire"     "FIRE Calculator"
+                "etffee"   "ETF Fee Comparison"
+                "inflation" "Inflation Calculator"
+                "income"   "Portfolio Income"
                 "compare"  "Ticker Comparison"
                 "portfolio" "Portfolio"
                 "watchlist" "Watchlist"
@@ -170,6 +179,11 @@
                     (dict "k" "fit"       "p" "/tools/financial-income-threshold")
                     (dict "k" "dividend"  "p" "/tools/dividend-calculator")
                     (dict "k" "dca"       "p" "/tools/dca-calculator")
+                    (dict "k" "avgcost"   "p" "/tools/average-cost-calculator")
+                    (dict "k" "fire"      "p" "/tools/fire-calculator")
+                    (dict "k" "etffee"    "p" "/tools/etf-fee-calculator")
+                    (dict "k" "inflation" "p" "/tools/inflation-calculator")
+                    (dict "k" "income"    "p" "/tools/portfolio-income")
                     (dict "k" "compare"   "p" "/tools/compare")
                     (dict "k" "portfolio" "p" "/tools/portfolio-rebalance")
                     (dict "k" "watchlist" "p" "/tools/watchlist")
@@ -177,8 +191,10 @@
                 <ul class="iq-submenu" aria-label="{{ index $labels "all" }}">
                     {{- range $subs }}
                     {{- $label := index $labels .k }}
+                    {{- if $label }}
                     {{- with site.GetPage .p }}
                     <li><a href="{{ .RelPermalink }}">{{ $label }}</a></li>
+                    {{- end }}
                     {{- end }}
                     {{- end }}
                     <li class="iq-submenu__all"><a href="/{{ $lang }}/tools/">{{ index $labels "all" }}</a></li>

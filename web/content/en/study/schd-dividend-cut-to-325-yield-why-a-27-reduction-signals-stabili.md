@@ -1,5 +1,5 @@
 ---
-title: "SCHD Dividend Cut to 3.25% Yield: Why a 2.7% Reduction Signals Stabili"
+title: "SCHD Dividend Cut to 3.25% Yield: Why a 2.7% Reduction Signals Stability"
 date: 2026-06-27
 lastmod: 2026-06-27
 draft: false

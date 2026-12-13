@@ -1,5 +1,5 @@
 ---
-title: "The Dividend Yield Illusion: Why SCHD's 3% Distribution Doesn't Explai"
+title: "The Dividend Yield Illusion: Why SCHD's 3% Distribution Doesn't Explain Total Return"
 date: 2026-08-08
 lastmod: 2026-08-08
 draft: false

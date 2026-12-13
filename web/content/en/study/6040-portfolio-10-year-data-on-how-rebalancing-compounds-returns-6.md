@@ -1,5 +1,5 @@
 ---
-title: "60/40 Portfolio: 10-Year Data on How Rebalancing Compounds Returns | 6"
+title: "60/40 Portfolio: 10-Year Data on How Rebalancing Compounds Returns"
 date: 2026-06-12
 lastmod: 2026-06-12
 draft: false

@@ -1,5 +1,5 @@
 ---
-title: "2022's -25% Drawdown: Why High-Volatility Assets Recovered Twice as Fa"
+title: "2022's -25% Drawdown: Why High-Volatility Assets Recovered Twice as Fast"
 date: 2026-06-22
 lastmod: 2026-06-22
 draft: false

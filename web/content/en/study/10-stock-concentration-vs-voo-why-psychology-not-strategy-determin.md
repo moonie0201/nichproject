@@ -1,5 +1,5 @@
 ---
-title: "10-Stock Concentration vs. VOO: Why Psychology, Not Strategy, Determin"
+title: "10-Stock Concentration vs. VOO: Why Psychology, Not Strategy, Determines Returns"
 date: 2026-08-09
 lastmod: 2026-08-09
 draft: false

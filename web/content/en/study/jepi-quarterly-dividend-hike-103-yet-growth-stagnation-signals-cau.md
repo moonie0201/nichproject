@@ -1,5 +1,5 @@
 ---
-title: "JEPI Quarterly Dividend Hike +10.3%, Yet Growth Stagnation Signals Cau"
+title: "JEPI Quarterly Dividend Hike +10.3%, Yet Growth Stagnation Signals Caution"
 date: 2026-07-25
 lastmod: 2026-07-25
 draft: false

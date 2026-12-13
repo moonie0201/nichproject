@@ -1,5 +1,5 @@
 ---
-title: "JEPI's $0.3890 Dividend Increase: Reassessing Income and Growth Mechan"
+title: "JEPI's $0.3890 Dividend Increase: Reassessing Income and Growth Mechanics"
 date: 2026-06-14
 lastmod: 2026-06-14
 draft: false

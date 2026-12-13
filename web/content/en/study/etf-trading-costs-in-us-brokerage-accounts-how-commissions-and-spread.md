@@ -1,5 +1,5 @@
 ---
-title: "ETF Trading Costs in US Brokerage Accounts: How Commissions and Spread"
+title: "ETF Trading Costs in US Brokerage Accounts: How Commissions and Spreads Shape Returns"
 date: 2026-06-18
 lastmod: 2026-06-18
 draft: false

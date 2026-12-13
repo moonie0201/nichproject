@@ -1,5 +1,5 @@
 ---
-title: "Volatility and Risk in Monthly Dividend ETFs: The Yield vs. Total Retu"
+title: "Volatility and Risk in Monthly Dividend ETFs: The Yield vs. Total Return Paradox"
 date: 2026-05-18
 lastmod: 2026-05-18
 draft: false

@@ -1,5 +1,5 @@
 ---
-title: "Tax-Advantaged Account ETF Allocation: 5-Year Effective Tax Rate Analy"
+title: "Tax-Advantaged Account ETF Allocation: 5-Year Effective Tax Rate Analysis"
 date: 2026-05-21
 lastmod: 2026-05-21
 draft: false

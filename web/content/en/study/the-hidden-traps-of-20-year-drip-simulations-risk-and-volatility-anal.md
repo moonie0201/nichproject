@@ -1,5 +1,5 @@
 ---
-title: "The Hidden Traps of 20-Year DRIP Simulations: Risk and Volatility Anal"
+title: "The Hidden Traps of 20-Year DRIP Simulations: Risk and Volatility Analysis"
 date: 2026-05-19
 lastmod: 2026-05-19
 draft: false

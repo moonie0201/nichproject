@@ -1,5 +1,5 @@
 ---
-title: "VYM Quarterly Dividend Increase to $0.98 — Reassessing Tax-Efficient D"
+title: "VYM Quarterly Dividend Increase to $0.98 — Reassessing Tax-Efficient Dividend Investing"
 date: 2026-06-20
 lastmod: 2026-06-20
 draft: false
