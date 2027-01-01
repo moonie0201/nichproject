@@ -66,7 +66,7 @@ ls -lt web/content/ko/daily/ | head -5
 
 ## ULTRAWORK 6사이클 추가 작업 (2026-05-02 후반)
 
-- ✅ Admin dashboard at https://investiqs.net/admin/dashboard.html (비밀번호: investiqs2026)
+- ✅ Admin dashboard at https://investiqs.net/admin/dashboard.html (비밀번호: [REDACTED])
 - ✅ /health/full에 active_workflows + recent_24h_publish_count + last_video_generated 추가
 - ✅ n8n 27개 워크플로우 첫 자동 백업 (28 파일, 2.8MB DB)
 - ✅ published_history 누락 title 5개 보완
